@@ -1,59 +1,72 @@
-@import url("https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap");
+@import "@fontsource-variable/geist/wght.css";
 @import "tailwindcss";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Calm minimal. A cool, almost neutral paper with one blue accent. Colour is spent only where
+ * something needs attention (amber and red for degraded and failed states); everything that is
+ * fine stays in ink and grey.
+ */
 :root {
-  --background: oklch(0.965 0.006 145);
-  --foreground: oklch(0.145 0.005 145);
-  --card: oklch(0.995 0.002 145);
-  --card-foreground: oklch(0.145 0.005 145);
-  --popover: oklch(0.995 0.002 145);
-  --popover-foreground: oklch(0.145 0.005 145);
-  --primary: oklch(0.47 0.145 155);
-  --primary-foreground: oklch(0.985 0.004 145);
-  --secondary: oklch(0.90 0.018 95);
-  --secondary-foreground: oklch(0.18 0.015 145);
-  --muted: oklch(0.925 0.006 145);
-  --muted-foreground: oklch(0.43 0.012 145);
-  --accent: oklch(0.69 0.17 38);
-  --accent-foreground: oklch(0.145 0.005 145);
-  --destructive: oklch(0.58 0.19 24);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.82 0.009 145);
-  --input: oklch(0.87 0.006 145);
-  --ring: oklch(0.47 0.145 155);
-  --chart-1: oklch(0.47 0.145 155);
-  --chart-2: oklch(0.58 0.17 255);
-  --chart-3: oklch(0.62 0.18 24);
-  --chart-4: oklch(0.69 0.17 78);
-  --chart-5: oklch(0.52 0.12 315);
-  --radius: 0.5rem;
-  --font-sans: "Archivo", "Aptos", sans-serif;
-  --font-mono: "IBM Plex Mono", "Cascadia Code", monospace;
+  --background: oklch(0.985 0.003 250);
+  --foreground: oklch(0.25 0.02 258);
+  --card: oklch(0.985 0.003 250);
+  --card-foreground: oklch(0.25 0.02 258);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.25 0.02 258);
+  --primary: oklch(0.5 0.15 256);
+  --primary-foreground: oklch(0.99 0.003 250);
+  --secondary: oklch(0.955 0.006 250);
+  --secondary-foreground: oklch(0.25 0.02 258);
+  --muted: oklch(0.955 0.006 250);
+  --muted-foreground: oklch(0.5 0.02 258);
+  --faint: oklch(0.6 0.018 258);
+  --accent: oklch(0.5 0.15 256);
+  --accent-foreground: oklch(0.99 0.003 250);
+  --warning: oklch(0.56 0.13 70);
+  --destructive: oklch(0.54 0.19 26);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(0.915 0.006 250);
+  --input: oklch(0.87 0.008 250);
+  --ring: oklch(0.5 0.15 256);
+  --track: oklch(0.925 0.006 250);
+  --chart-1: oklch(0.5 0.15 256);
+  --chart-2: oklch(0.62 0.11 230);
+  --chart-3: oklch(0.56 0.13 70);
+  --chart-4: oklch(0.54 0.19 26);
+  --chart-5: oklch(0.5 0.02 258);
+  --radius: 0.625rem;
+  --shadow-popover: 0 1px 2px oklch(0.25 0.02 258 / 0.06), 0 16px 40px -12px oklch(0.25 0.02 258 / 0.18);
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Helvetica Neue", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", monospace;
 }
 
 .dark {
-  --background: oklch(0.145 0.006 145);
-  --foreground: oklch(0.94 0.006 145);
-  --card: oklch(0.19 0.009 145);
-  --card-foreground: oklch(0.94 0.006 145);
-  --popover: oklch(0.18 0.009 145);
-  --popover-foreground: oklch(0.94 0.006 145);
-  --primary: oklch(0.68 0.16 155);
-  --primary-foreground: oklch(0.12 0.006 145);
-  --secondary: oklch(0.27 0.018 95);
-  --secondary-foreground: oklch(0.90 0.008 145);
-  --muted: oklch(0.25 0.006 145);
-  --muted-foreground: oklch(0.70 0.012 145);
-  --accent: oklch(0.75 0.17 78);
-  --accent-foreground: oklch(0.12 0.006 145);
-  --destructive: oklch(0.64 0.19 24);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.34 0.012 145);
-  --input: oklch(0.30 0.012 145);
-  --ring: oklch(0.68 0.16 155);
+  --background: oklch(0.185 0.012 258);
+  --foreground: oklch(0.93 0.008 250);
+  --card: oklch(0.185 0.012 258);
+  --card-foreground: oklch(0.93 0.008 250);
+  --popover: oklch(0.225 0.014 258);
+  --popover-foreground: oklch(0.93 0.008 250);
+  --primary: oklch(0.76 0.11 250);
+  --primary-foreground: oklch(0.185 0.012 258);
+  --secondary: oklch(0.255 0.014 258);
+  --secondary-foreground: oklch(0.93 0.008 250);
+  --muted: oklch(0.255 0.014 258);
+  --muted-foreground: oklch(0.72 0.015 255);
+  --faint: oklch(0.6 0.015 255);
+  --accent: oklch(0.76 0.11 250);
+  --accent-foreground: oklch(0.185 0.012 258);
+  --warning: oklch(0.8 0.12 80);
+  --destructive: oklch(0.72 0.16 24);
+  --destructive-foreground: oklch(0.185 0.012 258);
+  --border: oklch(0.285 0.014 258);
+  --input: oklch(0.36 0.016 258);
+  --ring: oklch(0.76 0.11 250);
+  --track: oklch(0.285 0.014 258);
+  --shadow-popover: 0 0 0 1px oklch(1 0 0 / 0.04), 0 20px 48px -12px oklch(0 0 0 / 0.6);
 }
 
 @theme inline {
@@ -69,13 +82,16 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-faint: var(--faint);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-warning: var(--warning);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-track: var(--track);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -84,59 +100,138 @@
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 4px);
+  --shadow-popover: var(--shadow-popover);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
+  --animate-rise: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-pop: pop 0.16s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.985);
+    }
+  }
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
 
   html {
     color-scheme: light;
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
     @apply min-h-screen bg-background text-foreground antialiased;
     font-family: var(--font-sans);
-    letter-spacing: 0;
+    text-rendering: optimizeLegibility;
   }
 
   a {
     @apply underline-offset-4;
   }
+
+  /* One focus style everywhere: a clear accent outline, only for keyboard focus. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+
+  ::selection {
+    background: color-mix(in oklch, var(--primary) 22%, transparent);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 }
 
 @layer utilities {
-  .dashboard-grid {
-    background-image:
-      linear-gradient(to right, oklch(0.78 0.01 145 / 0.35) 1px, transparent 1px),
-      linear-gradient(to bottom, oklch(0.78 0.01 145 / 0.35) 1px, transparent 1px);
-    background-size: 44px 44px;
+  /* Numbers that line up and do not jiggle as they change. */
+  .numeric {
+    font-variant-numeric: tabular-nums;
   }
 
-  .dark .dashboard-grid {
-    background-image:
-      linear-gradient(to right, oklch(0.32 0.01 145 / 0.35) 1px, transparent 1px),
-      linear-gradient(to bottom, oklch(0.32 0.01 145 / 0.35) 1px, transparent 1px);
+  /* The small quiet line above a figure or a group. */
+  .eyebrow {
+    color: var(--muted-foreground);
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
   }
 
-  .panel-shadow {
-    box-shadow: 0 24px 60px -34px oklch(0.16 0.02 145 / 0.42);
-  }
-
+  /* Cards flow into as many columns as fit; each card stays whole. */
   .dashboard-masonry {
-    column-gap: 1rem;
-    column-width: 26rem;
+    column-gap: clamp(2.5rem, 5vw, 5rem);
+    column-width: 21rem;
   }
 
   .dashboard-tile {
     break-inside: avoid;
     display: inline-block;
-    margin-bottom: 1rem;
+    margin-bottom: clamp(2.75rem, 5vw, 4rem);
     vertical-align: top;
     width: 100%;
+  }
+
+  /* The visibility checkbox, drawn as a switch. Still a native checkbox underneath. */
+  .switch {
+    appearance: none;
+    background: var(--input);
+    border-radius: 999px;
+    cursor: pointer;
+    flex-shrink: 0;
+    height: 1.125rem;
+    position: relative;
+    transition: background-color 0.15s ease;
+    width: 2rem;
+  }
+
+  .switch::after {
+    background: var(--popover);
+    border-radius: 999px;
+    box-shadow: 0 1px 2px oklch(0 0 0 / 0.25);
+    content: "";
+    height: 0.875rem;
+    left: 0.125rem;
+    position: absolute;
+    top: 0.125rem;
+    transition: transform 0.15s ease;
+    width: 0.875rem;
+  }
+
+  .switch:checked {
+    background: var(--primary);
+  }
+
+  .switch:checked::after {
+    transform: translateX(0.875rem);
+  }
+
+  .switch:focus-visible {
+    border-radius: 999px;
+  }
+
+  .switch:disabled {
+    cursor: default;
+    opacity: 0.5;
   }
 }
