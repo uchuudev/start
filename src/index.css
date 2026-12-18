@@ -117,6 +117,12 @@
     background-size: 44px 44px;
   }
 
+  .dark .dashboard-grid {
+    background-image:
+      linear-gradient(to right, oklch(0.32 0.01 145 / 0.35) 1px, transparent 1px),
+      linear-gradient(to bottom, oklch(0.32 0.01 145 / 0.35) 1px, transparent 1px);
+  }
+
   .panel-shadow {
     box-shadow: 0 24px 60px -34px oklch(0.16 0.02 145 / 0.42);
   }

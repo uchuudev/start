@@ -5,6 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f3f5f2" />
     <title>Start</title>
+    <script>
+      // Apply the saved theme before React loads to avoid a flash of the wrong theme.
+      try {
+        var theme = (JSON.parse(localStorage.getItem('start:settings') || '{}') || {}).theme;
+        var dark = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.toggle('dark', dark);
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+      } catch (error) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

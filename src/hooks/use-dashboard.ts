@@ -13,7 +13,7 @@ type DashboardData = Partial<Omit<DashboardPayload, 'generatedAt'>> & {
   generatedAt: string | null;
 };
 
-type SectionKey = 'currency' | 'system' | 'coolify' | 'fastmail' | 'wanikani';
+export type SectionKey = 'currency' | 'system' | 'coolify' | 'fastmail' | 'wanikani';
 
 type SectionPayloads = {
   currency: CurrencySection;
@@ -30,7 +30,6 @@ type DashboardState = {
   refresh: () => Promise<void>;
 };
 
-const sections = ['currency', 'system', 'coolify', 'fastmail', 'wanikani'] as const satisfies readonly SectionKey[];
 
 const userTimeZone = (): string | undefined => {
   try {
@@ -56,13 +55,16 @@ const fetchSection = async <T extends SectionKey>(section: T): Promise<SectionPa
   return (await response.json()) as SectionPayloads[T];
 };
 
-export const useDashboard = (): DashboardState => {
+/** Loads the given dashboard sections and refreshes them every minute. Hidden cards are not fetched. */
+export const useDashboard = (enabled: readonly SectionKey[]): DashboardState => {
   const [data, setData] = useState<DashboardData>({ generatedAt: null });
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(0);
   const refreshId = useRef(0);
+  const enabledKey = enabled.join(',');
 
   const refresh = useCallback(async (): Promise<void> => {
+    const sections = enabledKey ? (enabledKey.split(',') as SectionKey[]) : [];
     const currentRefresh = refreshId.current + 1;
     refreshId.current = currentRefresh;
     setPending(sections.length);
@@ -97,7 +99,7 @@ export const useDashboard = (): DashboardState => {
         }
       })
     );
-  }, []);
+  }, [enabledKey]);
 
   useEffect(() => {
     void refresh();
