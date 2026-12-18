@@ -46,9 +46,12 @@ export default function App(): React.JSX.Element {
   };
 
   return (
-    <main className="dashboard-grid min-h-screen">
-      <div className="fixed right-4 top-4 z-20 flex flex-wrap items-center justify-end gap-2 sm:right-6">
-        <div className="hidden rounded-md border bg-card/95 px-3 py-2 font-mono text-xs text-muted-foreground panel-shadow sm:block">
+    <main className="mx-auto min-h-screen max-w-[1220px] px-4 pb-8 sm:px-7">
+      <div className="relative z-20 flex items-center gap-2 py-5">
+        <h1 className="mr-auto flex items-center gap-3 font-serif text-3xl font-bold tracking-tight">
+          <span className="seal" lang="ja">朝</span> Start
+        </h1>
+        <div className="mr-3 hidden font-mono text-xs text-muted-foreground sm:block">
           {data.generatedAt ? `Updated ${formatDateTime(data.generatedAt)}` : 'Waiting for data'}
         </div>
         <Button
@@ -70,16 +73,16 @@ export default function App(): React.JSX.Element {
         <SettingsPanel theme={theme} onThemeChange={setTheme} controller={settings} cards={cards} />
       </div>
 
-      <div className="flex w-full flex-col gap-5 px-4 py-5 pt-20 sm:px-6 lg:px-8">
+      <div className="flex w-full flex-col gap-5">
         {shownError ? (
           <header>
             <p className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm">{shownError}</p>
           </header>
         ) : null}
 
-        <div className="dashboard-masonry">
+        <div className="panels">
           {shown.map((id) => (
-            <div key={id} className="contents" data-card={id}>
+            <div key={id} data-card={id}>
               <CardView id={id} data={data} options={clientOptions(id)} />
             </div>
           ))}
