@@ -24,7 +24,8 @@ export type SettingsPanelProps = {
   cards: SettingsCardInfo[];
 };
 
-const sectionTitle = 'font-mono text-xs font-semibold uppercase text-muted-foreground';
+const sectionTitle = 'text-sm font-extrabold';
+const sectionNote = 'text-xs font-medium text-muted-foreground';
 
 /**
  * The gear button and its settings popover: theme (this device), cards (order, visibility,
@@ -91,7 +92,7 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
         type="button"
         variant="outline"
         size="icon"
-        className="bg-card/95 panel-shadow"
+        className="panel-shadow aria-expanded:bg-sky-soft aria-expanded:text-sky-ink"
         aria-label="Settings"
         aria-expanded={open}
         aria-controls={panelId}
@@ -108,17 +109,23 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
           id={panelId}
           role="dialog"
           aria-label="Settings"
-          className="absolute right-0 top-11 max-h-[calc(100dvh-5rem)] w-[min(22rem,calc(100vw-2rem))] space-y-4 overflow-y-auto rounded-lg border bg-card p-4 text-card-foreground panel-shadow"
+          className="pop-in absolute right-0 top-12 max-h-[calc(100dvh-6rem)] w-[min(24rem,calc(100vw-2rem))] space-y-5 overflow-y-auto rounded-[1.75rem] border border-border/70 bg-popover p-5 text-popover-foreground popover-shadow dark:border-input"
         >
           <section className="space-y-2">
-            <h2 className={sectionTitle}>Theme</h2>
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className={sectionTitle}>Theme</h2>
+              <p className={sectionNote}>Just this device</p>
+            </div>
             <ThemePicker value={theme} onChange={onThemeChange} />
           </section>
 
           <SettingsNotices storage={storage} error={controller.error} onDismissError={controller.dismissError} />
 
           <section className="space-y-2">
-            <h2 className={sectionTitle}>Cards</h2>
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 className={sectionTitle}>Cards</h2>
+              <p className={sectionNote}>Drag to reorder</p>
+            </div>
             <CardList
               items={items}
               disabled={readOnly || controller.status === 'loading'}
@@ -138,11 +145,11 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
                     onSave={(options) => update((current) => setCardOptions(current, item.id, options))}
                   />
                 ) : (
-                  <p className="text-xs text-muted-foreground">Loading options…</p>
+                  <p className={sectionNote}>Loading options…</p>
                 )
               }
             />
-            <p className="text-xs text-muted-foreground">Shared by every device that opens this page.</p>
+            <p className={sectionNote}>Shared by every device that opens this page.</p>
           </section>
 
           <section className="space-y-2">

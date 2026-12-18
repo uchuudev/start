@@ -24,7 +24,7 @@ export const CardOptionsForm = ({ id, title, stored, defaults, disabled, onSave 
 
   return (
     <form
-      className="space-y-3 rounded-md border bg-muted/30 p-3"
+      className="space-y-3 rounded-xl bg-card p-3"
       aria-label={`${title} options`}
       // Our own validation messages (same rules as the server) replace the browser's.
       noValidate
@@ -39,7 +39,7 @@ export const CardOptionsForm = ({ id, title, stored, defaults, disabled, onSave 
         const note = error ?? field.help;
         return (
           <div key={name} className="space-y-1">
-            <label htmlFor={inputId} className="block text-xs font-semibold">
+            <label htmlFor={inputId} className="block text-xs font-bold">
               {field.label}
             </label>
             <OptionInput
@@ -52,7 +52,7 @@ export const CardOptionsForm = ({ id, title, stored, defaults, disabled, onSave 
               onChange={(next) => form.setDraft(name, next)}
             />
             {note ? (
-              <p id={noteId} className={error ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'} role={error ? 'alert' : undefined}>
+              <p id={noteId} className={error ? 'text-xs font-bold text-rose-ink' : 'text-xs font-medium text-muted-foreground'} role={error ? 'alert' : undefined}>
                 {note}
               </p>
             ) : null}

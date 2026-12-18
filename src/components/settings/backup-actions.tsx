@@ -48,7 +48,7 @@ export const BackupActions = ({ disabled, onExport, onImport, onReset, message }
           }}
         />
       </div>
-      <p className="text-xs text-muted-foreground" aria-live="polite">
+      <p className="text-xs font-medium text-muted-foreground" aria-live="polite">
         {message}
       </p>
     </>
