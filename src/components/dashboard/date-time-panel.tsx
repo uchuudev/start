@@ -19,9 +19,8 @@ const timeFormatter = (timeZone: string): Intl.DateTimeFormat =>
 const dateFormatter = (timeZone: string): Intl.DateTimeFormat =>
   new Intl.DateTimeFormat('en-GB', {
     weekday: 'long',
-    day: '2-digit',
+    day: 'numeric',
     month: 'short',
-    year: 'numeric',
     timeZone
   });
 
@@ -44,22 +43,28 @@ export const DateTimePanel = ({ options: { clocks } }: ClientCardProps<'time'>):
 
   return (
     <Card className="dashboard-tile">
-      <CardHeader className="pb-4">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <CardTitle>Time</CardTitle>
-            <CardDescription>{listLabels(clocks.map((clock) => clock.label))}</CardDescription>
-          </div>
-        </div>
+      <CardHeader>
+        <CardTitle>Time</CardTitle>
+        <CardDescription>{listLabels(clocks.map((clock) => clock.label))}</CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-        {formatters.map((zone, index) => (
-          <div key={`${index}-${zone.timeZone}`} className="rounded-md border bg-background p-4">
-            <p className="font-mono text-xs font-semibold uppercase text-muted-foreground">{zone.label}</p>
-            <p className="mt-2 font-mono text-3xl font-bold tabular-nums">{zone.time.format(now)}</p>
-            <p className="mt-1 text-sm text-muted-foreground">{zone.date.format(now)}</p>
-          </div>
-        ))}
+      <CardContent className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-x-6 gap-y-7">
+        {formatters.map((zone, index) => {
+          // "09:41:07": hours and minutes are the figure, seconds a quiet suffix.
+          const time = zone.time.format(now);
+          const cut = time.lastIndexOf(':');
+          return (
+            <div key={`${index}-${zone.timeZone}`} className="min-w-0">
+              <p className="eyebrow truncate">{zone.label}</p>
+              <p className="numeric mt-1 whitespace-nowrap text-[2.75rem] font-light leading-none tracking-[-0.035em]">
+                <time dateTime={now.toISOString()}>
+                  {time.slice(0, cut)}
+                  <span className="ml-1 text-base font-normal tracking-normal text-faint">{time.slice(cut + 1)}</span>
+                </time>
+              </p>
+              <p className="mt-2 truncate text-[0.8125rem] text-muted-foreground">{zone.date.format(now)}</p>
+            </div>
+          );
+        })}
       </CardContent>
     </Card>
   );

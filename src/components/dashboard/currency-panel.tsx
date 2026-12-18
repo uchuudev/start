@@ -1,5 +1,6 @@
 import { PanelMessage } from '@/components/dashboard/panel-message';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { SkeletonLines } from '@/components/ui/skeleton';
 import type { CardProps } from '@/cards/types';
 
 type CurrencyPanelProps = CardProps<'currency'>;
@@ -14,35 +15,42 @@ const getRateDate = (message: string | undefined): string | null => {
 
 export const CurrencyPanel = ({ data: currency }: CurrencyPanelProps): React.JSX.Element => {
   const rates = currency?.rates ?? [];
+  const rateDate = getRateDate(currency?.message);
 
   return (
     <Card className="dashboard-tile">
       <CardHeader>
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <CardTitle>Currency</CardTitle>
-            {getRateDate(currency?.message) ? (
-              <span className="font-mono text-xs font-semibold text-muted-foreground">{getRateDate(currency?.message)}</span>
-            ) : null}
-          </div>
-        </div>
+        <CardTitle>Currency</CardTitle>
+        {rateDate ? <CardDescription>{rateDate}</CardDescription> : null}
       </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="rounded-md border bg-background p-4">
-          <p className="font-mono text-xs font-semibold uppercase text-muted-foreground">Base</p>
-          <p className="mt-1 text-3xl font-extrabold">{currency?.base.amount ?? '…'}</p>
-        </div>
+      <CardContent>
+        {!currency ? (
+          <SkeletonLines lines={3} />
+        ) : (
+          <>
+            <p className="eyebrow">
+              <span className="numeric font-medium text-foreground">{currency.base.amount}</span>
+              <span className="ml-1.5">{currency.base.currency} buys</span>
+            </p>
 
-        {currency?.status === 'error' || (currency && !rates.length) ? <PanelMessage message={currency.message} /> : null}
+            {rates.length ? (
+              <dl className="mt-3 divide-y divide-border/70">
+                {rates.map((rate) => (
+                  <div key={rate.currency} className="flex items-baseline justify-between gap-4 py-2.5 last:pb-0">
+                    <dt className="text-[0.8125rem] tracking-wide text-muted-foreground">{rate.currency}</dt>
+                    <dd className="numeric text-2xl font-light tracking-[-0.02em]">{rate.amount}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
 
-        <div className="grid gap-2">
-          {rates.map((rate) => (
-            <div key={rate.currency} className="flex items-center justify-between rounded-md border bg-muted/35 px-3 py-2">
-              <span className="font-mono text-sm font-semibold">{rate.currency}</span>
-              <span className="text-lg font-bold">{rate.amount}</span>
-            </div>
-          ))}
-        </div>
+            {currency.status === 'error' || !rates.length ? (
+              <div className="mt-4">
+                <PanelMessage tone={currency.status === 'error' ? 'problem' : 'note'} message={currency.message} />
+              </div>
+            ) : null}
+          </>
+        )}
       </CardContent>
     </Card>
   );

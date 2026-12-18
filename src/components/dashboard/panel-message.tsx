@@ -1,18 +1,24 @@
-import { AlertTriangle } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 type PanelMessageProps = {
   message?: string;
+  /** `problem` marks an upstream failure; `note` (default) is a plain empty state. */
+  tone?: 'note' | 'problem';
 };
 
-export const PanelMessage = ({ message }: PanelMessageProps): React.JSX.Element | null => {
+/** One quiet line for an empty or failed card: a small dot and the message, no box. */
+export const PanelMessage = ({ message, tone = 'note' }: PanelMessageProps): React.JSX.Element | null => {
   if (!message) {
     return null;
   }
 
   return (
-    <div className="flex items-start gap-2 rounded-md border border-border bg-muted/60 p-3 text-sm text-muted-foreground">
-      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-accent-foreground" aria-hidden="true" />
-      <p>{message}</p>
-    </div>
+    <p className="flex items-baseline gap-2.5 text-sm leading-6 text-muted-foreground" data-tone={tone}>
+      <span
+        className={cn('h-1.5 w-1.5 shrink-0 -translate-y-px rounded-full', tone === 'problem' ? 'bg-warning' : 'bg-faint')}
+        aria-hidden="true"
+      />
+      <span className="min-w-0">{message}</span>
+    </p>
   );
 };

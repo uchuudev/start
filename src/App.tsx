@@ -8,9 +8,18 @@ import { Button } from '@/components/ui/button';
 import { useCardCatalog, useDashboard } from '@/hooks/use-dashboard';
 import { useSettings } from '@/hooks/use-settings';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDateTime } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import { cardOptionsById, resolveCardOptions, visibleCardIds } from '@/settings';
 import type { CardId, CardOptions, ClientCardId, DataCardId } from '@/types/cards';
+
+const weekdayFormatter = new Intl.DateTimeFormat('en-GB', { weekday: 'long' });
+const dayFormatter = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' });
+const clockFormatter = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+
+const greeting = (now: Date): string => {
+  const hour = now.getHours();
+  return hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+};
 
 export default function App(): React.JSX.Element {
   const [theme, setTheme] = useTheme();
@@ -45,50 +54,57 @@ export default function App(): React.JSX.Element {
     return resolveCardOptions(settings.settings, id, defaults);
   };
 
+  const now = new Date();
+  const refreshAll = (): void => {
+    if (catalog.error) {
+      void catalog.reload();
+    }
+    void settings.reload();
+    void refresh();
+  };
+
   return (
-    <main className="dashboard-grid min-h-screen">
-      <div className="fixed right-4 top-4 z-20 flex flex-wrap items-center justify-end gap-2 sm:right-6">
-        <div className="hidden rounded-md border bg-card/95 px-3 py-2 font-mono text-xs text-muted-foreground panel-shadow sm:block">
-          {data.generatedAt ? `Updated ${formatDateTime(data.generatedAt)}` : 'Waiting for data'}
+    <main className="mx-auto min-h-screen w-full max-w-[100rem] px-5 pb-20 pt-6 sm:px-10 sm:pt-10 lg:px-16 lg:pt-14">
+      <header className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="eyebrow">{greeting(now)}</p>
+          <h1 className="mt-1 text-[1.75rem] font-light leading-tight tracking-[-0.03em] sm:text-4xl">
+            {weekdayFormatter.format(now)}
+            <span className="text-muted-foreground"> {dayFormatter.format(now)}</span>
+          </h1>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => {
-            if (catalog.error) {
-              void catalog.reload();
-            }
-            void settings.reload();
-            void refresh();
-          }}
-          disabled={loading}
-          className="bg-card/95 panel-shadow"
-        >
-          <RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} aria-hidden="true" />
-          Refresh
-        </Button>
-        <SettingsPanel theme={theme} onThemeChange={setTheme} controller={settings} cards={cards} />
+        <div className="-mr-2 flex shrink-0 items-center gap-0.5">
+          <p className="numeric mr-2 hidden text-[0.8125rem] text-muted-foreground sm:block" aria-live="off">
+            {data.generatedAt ? `Updated ${clockFormatter.format(new Date(data.generatedAt))}` : loading ? 'Updating…' : ''}
+          </p>
+          <Button type="button" variant="ghost" size="icon" onClick={refreshAll} disabled={loading} aria-label="Refresh" title="Refresh">
+            <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} aria-hidden="true" />
+          </Button>
+          <SettingsPanel theme={theme} onThemeChange={setTheme} controller={settings} cards={cards} />
+        </div>
+      </header>
+
+      {shownError ? (
+        <p className="mt-6 flex items-baseline gap-2.5 text-sm text-muted-foreground" role="alert">
+          <span className="h-1.5 w-1.5 shrink-0 -translate-y-px rounded-full bg-destructive" aria-hidden="true" />
+          <span className="min-w-0 break-words">{shownError}</span>
+        </p>
+      ) : null}
+
+      <div className="dashboard-masonry mt-10 sm:mt-14 lg:mt-16">
+        {shown.map((id) => (
+          <div key={id} className="contents" data-card={id}>
+            <CardView id={id} data={data} options={clientOptions(id)} />
+          </div>
+        ))}
       </div>
 
-      <div className="flex w-full flex-col gap-5 px-4 py-5 pt-20 sm:px-6 lg:px-8">
-        {shownError ? (
-          <header>
-            <p className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm">{shownError}</p>
-          </header>
-        ) : null}
-
-        <div className="dashboard-masonry">
-          {shown.map((id) => (
-            <div key={id} className="contents" data-card={id}>
-              <CardView id={id} data={data} options={clientOptions(id)} />
-            </div>
-          ))}
+      {settingsKnown && !shown.length ? (
+        <div className="mx-auto max-w-sm py-24 text-center">
+          <p className="text-lg font-light tracking-[-0.01em]">Nothing to show</p>
+          <p className="mt-1.5 text-sm text-muted-foreground">All cards are hidden. Turn some back on in settings.</p>
         </div>
-
-        {settingsKnown && !shown.length ? (
-          <p className="text-center text-sm text-muted-foreground">All cards are hidden. Turn some back on in settings.</p>
-        ) : null}
-      </div>
+      ) : null}
     </main>
   );
 }

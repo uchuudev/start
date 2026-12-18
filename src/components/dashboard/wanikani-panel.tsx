@@ -1,7 +1,8 @@
 import { PanelMessage } from '@/components/dashboard/panel-message';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
-import { formatRelative } from '@/lib/format';
+import { SkeletonLines } from '@/components/ui/skeleton';
+import { formatNumber, formatRelative } from '@/lib/format';
 import type { CardProps } from '@/cards/types';
 
 type WanikaniPanelProps = CardProps<'wanikani'>;
@@ -12,33 +13,49 @@ export const WanikaniPanel = ({ data: wanikani }: WanikaniPanelProps): React.JSX
   return (
     <Card className="dashboard-tile">
       <CardHeader>
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <CardTitle>WaniKani</CardTitle>
-            <CardDescription>Reviews due now and next waves</CardDescription>
-          </div>
-        </div>
+        <CardTitle>WaniKani</CardTitle>
+        <CardDescription>
+          {wanikani?.nextReviewsAt && !wanikani.reviewsAvailable ? `Next reviews ${formatRelative(wanikani.nextReviewsAt)}` : 'Reviews'}
+        </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="rounded-md border bg-background p-4">
-          <p className="font-mono text-xs font-semibold uppercase text-muted-foreground">Reviews</p>
-          <p className="mt-2 text-5xl font-extrabold">{wanikani?.reviewsAvailable ?? 0}</p>
-        </div>
-
-        {wanikani?.upcomingReviews.length ? (
-          <div className="space-y-3">
-            {wanikani.upcomingReviews.map((bucket) => (
-              <div key={bucket.availableAt}>
-                <div className="mb-1 flex items-center justify-between gap-3 text-xs">
-                  <span className="font-mono text-muted-foreground">{formatRelative(bucket.availableAt)}</span>
-                  <span className="font-mono font-semibold">{bucket.count}</span>
-                </div>
-                <Progress value={(bucket.count / maxUpcoming) * 100} />
-              </div>
-            ))}
-          </div>
+      <CardContent>
+        {!wanikani ? (
+          <SkeletonLines lines={3} />
         ) : (
-          <PanelMessage message={wanikani?.message} />
+          <>
+            <div className="flex items-end gap-10">
+              <div>
+                <p className="eyebrow">Due now</p>
+                <p className="numeric mt-1 text-[2.75rem] font-light leading-none tracking-[-0.035em]">
+                  {formatNumber(wanikani.reviewsAvailable)}
+                </p>
+              </div>
+              <div>
+                <p className="eyebrow">Lessons</p>
+                <p className="numeric mt-1 text-2xl font-light leading-none tracking-[-0.02em] text-muted-foreground">
+                  {formatNumber(wanikani.lessonsAvailable)}
+                </p>
+              </div>
+            </div>
+
+            {wanikani.upcomingReviews.length ? (
+              <ul className="mt-7 space-y-3.5">
+                {wanikani.upcomingReviews.map((bucket) => (
+                  <li key={bucket.availableAt}>
+                    <div className="numeric mb-1.5 flex items-baseline justify-between gap-3 text-[0.8125rem]">
+                      <span className="text-muted-foreground">{formatRelative(bucket.availableAt)}</span>
+                      <span className="font-medium">{formatNumber(bucket.count)}</span>
+                    </div>
+                    <Progress value={(bucket.count / maxUpcoming) * 100} />
+                  </li>
+                ))}
+              </ul>
+            ) : wanikani.message ? (
+              <div className="mt-5">
+                <PanelMessage tone={wanikani.status === 'error' ? 'problem' : 'note'} message={wanikani.message} />
+              </div>
+            ) : null}
+          </>
         )}
       </CardContent>
     </Card>
