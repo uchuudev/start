@@ -14,15 +14,15 @@ export const WanikaniPanel = ({ data: wanikani }: WanikaniPanelProps): React.JSX
       <CardHeader>
         <div className="flex items-start justify-between gap-4">
           <div>
-            <CardTitle>WaniKani</CardTitle>
+            <CardTitle>WaniKani <span lang="ja">復習</span></CardTitle>
             <CardDescription>Reviews due now and next waves</CardDescription>
           </div>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="rounded-md border bg-background p-4">
+        <div className="rounded-md bg-muted/60 p-3">
           <p className="font-mono text-xs font-semibold uppercase text-muted-foreground">Reviews</p>
-          <p className="mt-2 text-5xl font-extrabold">{wanikani?.reviewsAvailable ?? 0}</p>
+          <p className="mt-2 text-5xl font-extrabold">{wanikani?.reviewsAvailable ?? '…'}</p>
         </div>
 
         {wanikani?.upcomingReviews.length ? (
@@ -38,7 +38,7 @@ export const WanikaniPanel = ({ data: wanikani }: WanikaniPanelProps): React.JSX
             ))}
           </div>
         ) : (
-          <PanelMessage message={wanikani?.message} />
+          <PanelMessage message={wanikani?.message ?? (wanikani ? 'No upcoming reviews.' : 'Loading reviews…')} />
         )}
       </CardContent>
     </Card>

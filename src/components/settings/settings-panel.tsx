@@ -24,7 +24,7 @@ export type SettingsPanelProps = {
   cards: SettingsCardInfo[];
 };
 
-const sectionTitle = 'font-mono text-xs font-semibold uppercase text-muted-foreground';
+const sectionTitle = 'font-serif text-xl font-bold';
 
 /**
  * The gear button and its settings popover: theme (this device), cards (order, visibility,
