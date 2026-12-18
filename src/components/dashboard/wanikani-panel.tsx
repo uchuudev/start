@@ -1,46 +1,81 @@
-import { PanelMessage } from '@/components/dashboard/panel-message';
+import { PanelMessage, PanelSkeleton } from '@/components/dashboard/panel-message';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Progress } from '@/components/ui/progress';
-import { formatRelative } from '@/lib/format';
+import { formatDateTime, formatRelative } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import type { CardProps } from '@/cards/types';
+import type { WanikaniReviewBucket } from '@/types/dashboard';
 
 type WanikaniPanelProps = CardProps<'wanikani'>;
 
-export const WanikaniPanel = ({ data: wanikani }: WanikaniPanelProps): React.JSX.Element => {
-  const maxUpcoming = Math.max(...(wanikani?.upcomingReviews.map((item) => item.count) ?? [0]), 1);
+const hourFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
+const Stat = ({ label, value, live }: { label: string; value: number; live: boolean }): React.JSX.Element => (
+  <div className="flex-1 px-3 py-2.5">
+    <p className="label">{label}</p>
+    <p className={cn('readout mt-1 text-[2rem] font-medium leading-none', live ? 'text-primary' : 'text-muted-foreground')}>{value}</p>
+  </div>
+);
+
+/** The next review waves as columns: height is the size of the wave, the label its local time. */
+const Waves = ({ buckets }: { buckets: WanikaniReviewBucket[] }): React.JSX.Element => {
+  const max = Math.max(...buckets.map((bucket) => bucket.count), 1);
 
   return (
-    <Card className="dashboard-tile">
-      <CardHeader>
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <CardTitle>WaniKani</CardTitle>
-            <CardDescription>Reviews due now and next waves</CardDescription>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="rounded-md border bg-background p-4">
-          <p className="font-mono text-xs font-semibold uppercase text-muted-foreground">Reviews</p>
-          <p className="mt-2 text-5xl font-extrabold">{wanikani?.reviewsAvailable ?? 0}</p>
-        </div>
+    <ol className="flex min-h-24 flex-1 items-stretch gap-1.5" aria-label="Upcoming review waves">
+      {buckets.map((bucket) => (
+        <li
+          key={bucket.availableAt}
+          className="flex min-w-0 flex-1 flex-col items-center gap-1"
+          title={`${bucket.count} reviews, ${formatDateTime(bucket.availableAt)}`}
+        >
+          <span className="readout text-[11px] font-medium">{bucket.count}</span>
+          <span className="relative w-full flex-1" aria-hidden="true">
+            <span
+              className="absolute inset-x-0 bottom-0 min-h-0.5 rounded-t-[2px] bg-primary/70"
+              style={{ height: `${(bucket.count / max) * 100}%` }}
+            />
+          </span>
+          <span className="readout w-full truncate border-t pt-1 text-center text-[10px] text-muted-foreground">
+            {hourFormat.format(new Date(bucket.availableAt))}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+};
 
-        {wanikani?.upcomingReviews.length ? (
-          <div className="space-y-3">
-            {wanikani.upcomingReviews.map((bucket) => (
-              <div key={bucket.availableAt}>
-                <div className="mb-1 flex items-center justify-between gap-3 text-xs">
-                  <span className="font-mono text-muted-foreground">{formatRelative(bucket.availableAt)}</span>
-                  <span className="font-mono font-semibold">{bucket.count}</span>
-                </div>
-                <Progress value={(bucket.count / maxUpcoming) * 100} />
-              </div>
-            ))}
+export const WanikaniPanel = ({ data: wanikani }: WanikaniPanelProps): React.JSX.Element => {
+  const failed = wanikani?.status === 'error';
+  const next = wanikani?.nextReviewsAt ?? wanikani?.upcomingReviews[0]?.availableAt;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>WaniKani</CardTitle>
+        <CardDescription>
+          {failed ? 'unavailable' : !wanikani ? 'connecting…' : wanikani.reviewsAvailable > 0 ? 'reviews due' : next ? `next ${formatRelative(next)}` : 'all clear'}
+        </CardDescription>
+      </CardHeader>
+      {!wanikani || failed ? (
+        <CardContent>
+          {wanikani ? <PanelMessage tone="error" message={wanikani.message ?? 'WaniKani is unavailable.'} /> : <PanelSkeleton rows={3} />}
+        </CardContent>
+      ) : (
+        <CardContent className="flex flex-col p-0">
+          <div className="flex divide-x border-b">
+            <Stat label="Reviews" value={wanikani.reviewsAvailable} live={wanikani.reviewsAvailable > 0} />
+            <Stat label="Lessons" value={wanikani.lessonsAvailable} live={false} />
           </div>
-        ) : (
-          <PanelMessage message={wanikani?.message} />
-        )}
-      </CardContent>
+          <div className="flex flex-1 flex-col gap-2 p-3">
+            <p className="label">Next waves</p>
+            {wanikani.upcomingReviews.length ? (
+              <Waves buckets={wanikani.upcomingReviews} />
+            ) : (
+              <PanelMessage message={wanikani.message ?? 'No reviews scheduled.'} />
+            )}
+          </div>
+        </CardContent>
+      )}
     </Card>
   );
 };
