@@ -3,24 +3,21 @@ import { cva, type VariantProps } from 'class-variance-authority';
 
 import { cn } from '@/lib/utils';
 
-const badgeVariants = cva(
-  'inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold uppercase leading-5',
-  {
-    variants: {
-      variant: {
-        default: 'border-transparent bg-primary text-primary-foreground',
-        secondary: 'border-transparent bg-secondary text-secondary-foreground',
-        destructive: 'border-transparent bg-destructive text-destructive-foreground',
-        outline: 'text-foreground',
-        ok: 'border-primary/20 bg-primary/10 text-primary',
-        warn: 'border-accent/40 bg-accent/20 text-foreground'
-      }
-    },
-    defaultVariants: {
-      variant: 'default'
+const badgeVariants = cva('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold leading-5', {
+  variants: {
+    variant: {
+      default: 'bg-sky-soft text-sky-ink',
+      secondary: 'bg-lavender-soft text-lavender-ink',
+      destructive: 'bg-rose-soft text-rose-ink',
+      outline: 'bg-muted text-muted-foreground',
+      ok: 'bg-mint-soft text-mint-ink',
+      warn: 'bg-peach-soft text-peach-ink'
     }
+  },
+  defaultVariants: {
+    variant: 'default'
   }
-);
+});
 
 export type BadgeProps = React.HTMLAttributes<HTMLDivElement> & VariantProps<typeof badgeVariants>;
 

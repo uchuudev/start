@@ -1,82 +1,105 @@
-import { Cpu, HardDrive, MemoryStick, Thermometer } from 'lucide-react';
+import { Cpu, HardDrive, MemoryStick, Server, Thermometer, type LucideIcon } from 'lucide-react';
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Progress } from '@/components/ui/progress';
+import { PanelHeader } from '@/components/dashboard/panel-header';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
+import { Progress, type ProgressTone } from '@/components/ui/progress';
+import { Skeleton } from '@/components/ui/skeleton';
 import { formatBytes, formatDuration, formatNumber } from '@/lib/format';
 import type { CardProps } from '@/cards/types';
 
 type SystemPanelProps = CardProps<'server'>;
 
+/** Sky while there is room, peach when it is getting full, rose when nearly full. */
+const meterTone = (percent: number): ProgressTone => (percent >= 90 ? 'rose' : percent >= 75 ? 'peach' : 'sky');
+
+const Stat = ({ icon: Icon, label, value, note }: { icon: LucideIcon; label: string; value: string; note: string }): React.JSX.Element => (
+  <div className="min-w-0 rounded-3xl bg-muted p-4">
+    <div className="flex items-center gap-2 text-sm font-bold text-muted-foreground">
+      <Icon className="h-4 w-4" aria-hidden="true" />
+      {label}
+    </div>
+    <p className="mt-1.5 text-2xl font-extrabold">{value}</p>
+    <p className="truncate text-xs font-medium text-muted-foreground" title={note}>
+      {note}
+    </p>
+  </div>
+);
+
+const Meter = ({ icon: Icon, label, percent, note }: { icon: LucideIcon; label: string; percent: number; note: string }): React.JSX.Element => (
+  <div>
+    <div className="flex items-baseline justify-between gap-4">
+      <div className="flex items-center gap-2 text-sm font-bold">
+        <Icon className="h-4 w-4 self-center text-muted-foreground" aria-hidden="true" />
+        {label}
+      </div>
+      <span className="text-sm font-extrabold tabular-nums">{percent}%</span>
+    </div>
+    <Progress className="mt-2" value={percent} tone={meterTone(percent)} aria-label={`${label} used`} />
+    <p className="mt-1.5 text-xs font-medium text-muted-foreground">{note}</p>
+  </div>
+);
+
 export const SystemPanel = ({ data: system }: SystemPanelProps): React.JSX.Element => (
   <Card className="dashboard-tile">
-    <CardHeader>
-      <div className="flex items-start justify-between gap-4">
+    <PanelHeader
+      icon={Server}
+      tone="sky"
+      title="Server"
+      description={system ? system.hostname : 'Local host'}
+      aside={system ? <Badge variant="outline">{`${system.platform}/${system.arch}`}</Badge> : null}
+    />
+    {system ? (
+      <CardContent className="space-y-5">
+        <div className="grid grid-cols-2 gap-3">
+          <Stat icon={Cpu} label="CPU" value={`${system.cpuCount} cores`} note={system.cpuModel} />
+          <Stat
+            icon={Thermometer}
+            label="Thermal"
+            value={system.temperatureCelsius == null ? 'n/a' : `${system.temperatureCelsius.toFixed(1)}°C`}
+            note={`Uptime ${formatDuration(system.uptimeSeconds)}`}
+          />
+        </div>
+
+        <Meter
+          icon={MemoryStick}
+          label="Memory"
+          percent={system.memory.usedPercent}
+          note={`${formatBytes(system.memory.used)} of ${formatBytes(system.memory.total)}`}
+        />
+        <Meter
+          icon={HardDrive}
+          label="Disk"
+          percent={system.disk?.usedPercent ?? 0}
+          note={
+            system.disk
+              ? `${formatBytes(system.disk.used)} of ${formatBytes(system.disk.total)} on ${system.disk.mount}`
+              : 'Disk metrics unavailable'
+          }
+        />
+
         <div>
-          <CardTitle>Server</CardTitle>
-          <CardDescription>{system ? `${system.hostname} · ${system.platform}/${system.arch}` : 'Local host'}</CardDescription>
-        </div>
-      </div>
-    </CardHeader>
-    <CardContent className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-md border bg-background p-3">
-          <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-            <Cpu className="h-4 w-4" aria-hidden="true" />
-            CPU
+          <p className="text-sm font-bold">Load</p>
+          <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+            {system.loadAverage.map((load, index) => (
+              <div key={index} className="rounded-2xl bg-sky-soft px-2 py-2">
+                <p className="text-lg font-extrabold tabular-nums leading-tight text-sky-ink">{formatNumber(load, 2)}</p>
+                <p className="text-xs font-medium text-foreground/70">{[1, 5, 15][index]} min</p>
+              </div>
+            ))}
           </div>
-          <p className="mt-2 text-xl font-bold">{system?.cpuCount ?? 0} cores</p>
-          <p className="truncate text-xs text-muted-foreground">{system?.cpuModel ?? 'Waiting for host'}</p>
         </div>
-        <div className="rounded-md border bg-background p-3">
-          <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-            <Thermometer className="h-4 w-4" aria-hidden="true" />
-            Thermal
-          </div>
-          <p className="mt-2 text-xl font-bold">
-            {system?.temperatureCelsius == null ? 'n/a' : `${system.temperatureCelsius.toFixed(1)}°C`}
-          </p>
-          <p className="text-xs text-muted-foreground">Uptime {formatDuration(system?.uptimeSeconds ?? 0)}</p>
+      </CardContent>
+    ) : (
+      <CardContent className="space-y-4" aria-busy="true" aria-label="Loading server">
+        <div className="grid grid-cols-2 gap-3">
+          <Skeleton className="h-24 rounded-3xl" />
+          <Skeleton className="h-24 rounded-3xl" />
         </div>
-      </div>
-
-      <div className="rounded-md border bg-background p-4">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-            <MemoryStick className="h-4 w-4" aria-hidden="true" />
-            Memory
-          </div>
-          <span className="font-mono text-sm font-semibold">{system?.memory.usedPercent ?? 0}%</span>
-        </div>
-        <Progress className="mt-3" value={system?.memory.usedPercent ?? 0} />
-        <p className="mt-2 text-xs text-muted-foreground">
-          {formatBytes(system?.memory.used ?? 0)} / {formatBytes(system?.memory.total ?? 0)}
-        </p>
-      </div>
-
-      <div className="rounded-md border bg-background p-4">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-            <HardDrive className="h-4 w-4" aria-hidden="true" />
-            Disk
-          </div>
-          <span className="font-mono text-sm font-semibold">{system?.disk?.usedPercent ?? 0}%</span>
-        </div>
-        <Progress className="mt-3" value={system?.disk?.usedPercent ?? 0} />
-        <p className="mt-2 text-xs text-muted-foreground">
-          {system?.disk
-            ? `${formatBytes(system.disk.used)} / ${formatBytes(system.disk.total)} on ${system.disk.mount}`
-            : 'Disk metrics unavailable'}
-        </p>
-      </div>
-
-      <div className="grid grid-cols-3 gap-2 text-center">
-        {(system?.loadAverage ?? [0, 0, 0]).map((load, index) => (
-          <div key={index} className="rounded-md border bg-muted/35 p-2">
-            <p className="font-mono text-lg font-bold">{formatNumber(load, 2)}</p>
-            <p className="font-mono text-[11px] uppercase text-muted-foreground">{[1, 5, 15][index]} min</p>
-          </div>
-        ))}
-      </div>
-    </CardContent>
+        <Skeleton className="h-12" />
+        <Skeleton className="h-12" />
+        <Skeleton className="h-14" />
+      </CardContent>
+    )}
   </Card>
 );

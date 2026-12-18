@@ -1,5 +1,10 @@
+import { Coins } from 'lucide-react';
+
+import { PanelHeader } from '@/components/dashboard/panel-header';
 import { PanelMessage } from '@/components/dashboard/panel-message';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import type { CardProps } from '@/cards/types';
 
 type CurrencyPanelProps = CardProps<'currency'>;
@@ -14,36 +19,41 @@ const getRateDate = (message: string | undefined): string | null => {
 
 export const CurrencyPanel = ({ data: currency }: CurrencyPanelProps): React.JSX.Element => {
   const rates = currency?.rates ?? [];
+  const rateDate = getRateDate(currency?.message);
 
   return (
     <Card className="dashboard-tile">
-      <CardHeader>
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <CardTitle>Currency</CardTitle>
-            {getRateDate(currency?.message) ? (
-              <span className="font-mono text-xs font-semibold text-muted-foreground">{getRateDate(currency?.message)}</span>
-            ) : null}
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="rounded-md border bg-background p-4">
-          <p className="font-mono text-xs font-semibold uppercase text-muted-foreground">Base</p>
-          <p className="mt-1 text-3xl font-extrabold">{currency?.base.amount ?? '…'}</p>
-        </div>
+      <PanelHeader
+        icon={Coins}
+        tone="sky"
+        title="Currency"
+        description={currency ? `What ${currency.base.amount} buys` : 'Exchange rates'}
+        aside={rateDate ? <Badge variant="outline">{rateDate}</Badge> : null}
+      />
+      {currency ? (
+        <CardContent className="space-y-3">
+          {currency.status === 'error' || !rates.length ? <PanelMessage message={currency.message} /> : null}
 
-        {currency?.status === 'error' || (currency && !rates.length) ? <PanelMessage message={currency.message} /> : null}
-
-        <div className="grid gap-2">
-          {rates.map((rate) => (
-            <div key={rate.currency} className="flex items-center justify-between rounded-md border bg-muted/35 px-3 py-2">
-              <span className="font-mono text-sm font-semibold">{rate.currency}</span>
-              <span className="text-lg font-bold">{rate.amount}</span>
-            </div>
-          ))}
-        </div>
-      </CardContent>
+          {rates.length ? (
+            <ul className="space-y-2">
+              {rates.map((rate) => (
+                <li key={rate.currency} className="flex items-center justify-between gap-3 rounded-3xl bg-muted p-2.5 pr-4">
+                  <span className="flex h-10 min-w-14 items-center justify-center rounded-2xl bg-card px-2.5 text-sm font-extrabold text-sky-ink">
+                    {rate.currency}
+                  </span>
+                  <span className="text-xl font-extrabold tabular-nums">{rate.amount}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </CardContent>
+      ) : (
+        <CardContent className="space-y-2" aria-busy="true" aria-label="Loading rates">
+          <Skeleton className="h-[3.75rem] rounded-3xl" />
+          <Skeleton className="h-[3.75rem] rounded-3xl" />
+          <Skeleton className="h-[3.75rem] rounded-3xl" />
+        </CardContent>
+      )}
     </Card>
   );
 };
