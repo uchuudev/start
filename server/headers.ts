@@ -5,3 +5,15 @@ export const setSecurityHeaders = (response: ServerResponse): void => {
   response.setHeader('Referrer-Policy', 'no-referrer');
   response.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 };
+
+/** A JSON response that is never cached. No CORS headers are ever sent, so other sites cannot read `/api`. */
+export const sendJson = (response: ServerResponse, statusCode: number, payload: unknown, headers: Record<string, string> = {}): void => {
+  response.statusCode = statusCode;
+  setSecurityHeaders(response);
+  response.setHeader('Content-Type', 'application/json; charset=utf-8');
+  response.setHeader('Cache-Control', 'no-store');
+  for (const [name, value] of Object.entries(headers)) {
+    response.setHeader(name, value);
+  }
+  response.end(JSON.stringify(payload));
+};

@@ -27,14 +27,31 @@ export type ClientCardId = Exclude<CardId, DataCardId>;
 /** No per-card options. */
 export type NoOptions = Record<string, never>;
 
+/** One clock of the time card. */
+export type Clock = {
+  /** Short name shown above the time, e.g. "UK". */
+  label: string;
+  /** IANA time zone, e.g. "Europe/London". */
+  timeZone: string;
+};
+
+/** The time card's clocks when the settings do not choose any. */
+export const defaultClocks: Clock[] = [
+  { label: 'UK', timeZone: 'Europe/London' },
+  { label: 'Japan', timeZone: 'Asia/Tokyo' }
+];
+
 /**
- * Per-card options. Today every card runs on its defaults (from env where the card had env
- * settings before); #33 stores user-chosen values in the server-side settings and passes them in.
- * Options never contain secrets: they are safe to export and share.
+ * Per-card options. Defaults come from each card's `options.defaults(env)` (env where the card had
+ * env settings before); the values chosen in the settings (`src/settings`) override them field by
+ * field. Options never contain secrets: they are safe to export and share. Every field needs an
+ * input description in `src/settings/option-fields.ts` (the compiler checks this).
  */
 export type CardOptions = {
-  // #33: clocks (label + IANA time zone) move here.
-  time: NoOptions;
+  time: {
+    /** Clocks to show, in order. */
+    clocks: Clock[];
+  };
   calendar: {
     /** How many days ahead to look for events. */
     lookAheadDays: number;
@@ -50,7 +67,7 @@ export type CardOptions = {
   wanikani: NoOptions;
   server: NoOptions;
   coolify: {
-    /** Application or service names to leave out (case-insensitive). */
+    /** Application or service names or uuids to leave out (case-insensitive). */
     hidden: string[];
   };
 };
@@ -64,6 +81,8 @@ export type CardInfo = {
   source: 'server' | 'client';
   /** False when the env variables the card needs are not set; such cards are left out of `/api/dashboard`. */
   configured: boolean;
+  /** The card's options when the settings choose none (from env where the card reads env). No secrets. */
+  defaultOptions: CardOptions[CardId];
 };
 
 export type CardsResponse = {

@@ -191,10 +191,12 @@ export const coolifyConfig = (env: CardEnv): CoolifyConfig | undefined => {
   };
 };
 
-/** Drops apps whose name is in `hidden` (case-insensitive). */
+/** Drops apps whose name or uuid is in `hidden` (case-insensitive). */
 export const hideCoolifyApps = (apps: CoolifyApp[], hidden: readonly string[]): CoolifyApp[] => {
-  const names = new Set(hidden.map((name) => name.trim().toLowerCase()).filter(Boolean));
-  return names.size ? apps.filter((app) => !names.has(app.name.toLowerCase())) : apps;
+  const keys = new Set(hidden.map((key) => key.trim().toLowerCase()).filter(Boolean));
+  // `app.id` is "<kind>:<uuid>".
+  const uuid = (app: CoolifyApp): string => app.id.slice(app.id.indexOf(':') + 1).toLowerCase();
+  return keys.size ? apps.filter((app) => !keys.has(app.name.toLowerCase()) && !keys.has(uuid(app))) : apps;
 };
 
 /** Lists applications (and services) from Coolify. Throws a `ServiceError` on failure. */
