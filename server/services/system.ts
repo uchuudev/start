@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import os from 'node:os';
+import path from 'node:path';
 import { promisify } from 'node:util';
 
 import type { SystemSection } from '../../src/types/dashboard';
@@ -9,14 +10,133 @@ import { readyMeta } from './shared';
 
 const execFileAsync = promisify(execFile);
 
-const getTemperature = async (): Promise<number | undefined> => {
+type TemperatureCandidate = {
+  celsius: number;
+  score: number;
+};
+
+const readTemperature = async (sensorPath: string): Promise<number | undefined> => {
   try {
-    const raw = await readFile('/sys/class/thermal/thermal_zone0/temp', 'utf8');
-    const millidegrees = Number.parseInt(raw.trim(), 10);
-    return Number.isFinite(millidegrees) ? Math.round(millidegrees / 100) / 10 : undefined;
+    const rawValue = Number((await readFile(sensorPath, 'utf8')).trim());
+    const celsius = Math.abs(rawValue) > 1_000 ? rawValue / 1_000 : rawValue;
+
+    if (!Number.isFinite(celsius) || celsius < -100 || celsius > 200) {
+      return undefined;
+    }
+
+    return Math.round(celsius * 10) / 10;
   } catch {
     return undefined;
   }
+};
+
+const readLabel = async (labelPath: string): Promise<string> => {
+  try {
+    return (await readFile(labelPath, 'utf8')).trim().toLowerCase();
+  } catch {
+    return '';
+  }
+};
+
+const scoreSensor = (description: string, source: 'thermal' | 'hwmon'): number => {
+  const scores: Array<[RegExp, number]> = [
+    [/\bx86_pkg_temp\b/, 160],
+    [/\b(package|physical id)\b/, 100],
+    [/\b(tdie|tctl)\b/, 90],
+    [/\b(coretemp|k10temp|zenpower)\b/, 80],
+    [/\b(cpu|processor)\b/, 70],
+    [/\bsoc\b/, 30],
+    [/\bcore\b/, 20],
+    [/\b(acpi|pch|nvme|drive|gpu|amdgpu)\b/, -50]
+  ];
+
+  return (source === 'hwmon' ? 10 : 0) + scores.reduce((total, [pattern, score]) => (
+    pattern.test(description) ? total + score : total
+  ), 0);
+};
+
+const getThermalZoneCandidates = async (sysRoot: string): Promise<TemperatureCandidate[]> => {
+  const thermalRoot = path.join(sysRoot, 'class/thermal');
+
+  try {
+    const entries = await readdir(thermalRoot);
+    return (await Promise.all(entries
+      .filter((entry) => entry.startsWith('thermal_zone'))
+      .map(async (entry): Promise<TemperatureCandidate | undefined> => {
+        const zonePath = path.join(thermalRoot, entry);
+        const [celsius, type] = await Promise.all([
+          readTemperature(path.join(zonePath, 'temp')),
+          readLabel(path.join(zonePath, 'type'))
+        ]);
+
+        return celsius == null
+          ? undefined
+          : { celsius, score: scoreSensor(`${entry} ${type}`, 'thermal') };
+      }))).filter((candidate): candidate is TemperatureCandidate => candidate != null);
+  } catch {
+    return [];
+  }
+};
+
+const getHwmonCandidates = async (sysRoot: string): Promise<TemperatureCandidate[]> => {
+  const hwmonRoot = path.join(sysRoot, 'class/hwmon');
+
+  try {
+    const devices = await readdir(hwmonRoot);
+    const candidates = await Promise.all(devices
+      .filter((device) => device.startsWith('hwmon'))
+      .map(async (device): Promise<TemperatureCandidate[]> => {
+        const devicePath = path.join(hwmonRoot, device);
+
+        try {
+          const [files, name] = await Promise.all([
+            readdir(devicePath),
+            readLabel(path.join(devicePath, 'name'))
+          ]);
+
+          return (await Promise.all(files
+            .filter((file) => /^temp\d+_input$/.test(file))
+            .map(async (file): Promise<TemperatureCandidate | undefined> => {
+              const sensorNumber = file.match(/^temp(\d+)_input$/)?.[1];
+              const [celsius, label] = await Promise.all([
+                readTemperature(path.join(devicePath, file)),
+                readLabel(path.join(devicePath, `temp${sensorNumber}_label`))
+              ]);
+
+              return celsius == null
+                ? undefined
+                : { celsius, score: scoreSensor(`${name} ${label}`, 'hwmon') };
+            }))).filter((candidate): candidate is TemperatureCandidate => candidate != null);
+        } catch {
+          return [];
+        }
+      }));
+
+    return candidates.flat();
+  } catch {
+    return [];
+  }
+};
+
+export const getTemperature = async (): Promise<number | undefined> => {
+  const configuredPath = process.env.SYSTEM_TEMPERATURE_PATH?.trim();
+  if (configuredPath) {
+    const configuredTemperature = await readTemperature(configuredPath);
+    if (configuredTemperature != null) {
+      return configuredTemperature;
+    }
+  }
+
+  const sysRoot = process.env.SYSTEM_TEMPERATURE_ROOT?.trim() || '/sys';
+  const candidates = await Promise.all([
+    getThermalZoneCandidates(sysRoot),
+    getHwmonCandidates(sysRoot)
+  ]);
+
+  return candidates
+    .flat()
+    .sort((left, right) => right.score - left.score)[0]
+    ?.celsius;
 };
 
 const getDisk = async (): Promise<SystemSection['disk']> => {

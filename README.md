@@ -19,6 +19,13 @@ FASTMAIL_CALENDAR_LOOKAHEAD_DAYS="31"
 WANIKANI_API_TOKEN=""
 ```
 
+The server card detects CPU temperatures from Linux thermal zones and hwmon.
+Containers still need access to the host's sensor files. If `/sys` is not
+exposed to the app, mount the host's `/sys` read-only at `/host/sys` and set
+`SYSTEM_TEMPERATURE_ROOT="/host/sys"`. To force a particular sensor, set
+`SYSTEM_TEMPERATURE_PATH` to its `temp*_input` or thermal-zone `temp` file.
+Virtual servers may not expose physical temperature sensors at all.
+
 I use helium so set your newtab page by pointing `helium://flags/#custom-ntp` to whereever you are hosting this.
 
 Built with codex, probably going to design with claude _later_
