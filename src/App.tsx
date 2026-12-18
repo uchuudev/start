@@ -82,7 +82,7 @@ export default function App(): React.JSX.Element {
           </header>
         ) : null}
 
-        <div className="grid items-start gap-5 md:grid-cols-2 min-[1120px]:grid-cols-3">
+        <div className="grid items-start gap-5 md:grid-cols-2 min-[70rem]:grid-cols-3">
           {shown.map((id) => (
             <div key={id} className="min-w-0" data-card={id}>
               <CardView id={id} data={data} options={clientOptions(id)} />

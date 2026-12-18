@@ -1,6 +1,8 @@
+import { CalendarDays } from 'lucide-react';
+
 import { PanelMessage } from '@/components/dashboard/panel-message';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatDateTime, formatRelative } from '@/lib/format';
 import type { CardProps } from '@/cards/types';
 import type { CalendarEvent } from '@/types/dashboard';
@@ -8,36 +10,31 @@ import type { CalendarEvent } from '@/types/dashboard';
 type NextEventsPanelProps = CardProps<'calendar'>;
 
 const EventRow = ({ event }: { event: CalendarEvent }): React.JSX.Element => (
-  <div className="rounded-md border bg-background p-3">
+  <div className="border-l-4 border-accent pl-3 even:border-(--blue) [&:nth-child(3n)]:border-secondary">
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
         <p className="truncate text-sm font-bold">{event.title}</p>
         <p className="truncate text-xs text-muted-foreground">{event.location ?? 'No location'}</p>
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
-        <Badge variant="ok">{formatRelative(event.startsAt)}</Badge>
+        <Badge variant="outline">{formatRelative(event.startsAt)}</Badge>
         {event.allDay ? <Badge variant="secondary">all day</Badge> : null}
       </div>
     </div>
-    <p className="mt-2 font-mono text-xs font-semibold text-primary">{formatDateTime(event.startsAt)}</p>
+    <p className="mt-0.5 text-xs font-semibold text-primary">{formatDateTime(event.startsAt)}</p>
   </div>
 );
 
 export const NextEventsPanel = ({ data: calendar }: NextEventsPanelProps): React.JSX.Element => (
   <Card className="dashboard-tile">
-    <CardHeader>
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <CardTitle>Next Events</CardTitle>
-          <CardDescription>Upcoming calendar events</CardDescription>
-        </div>
-      </div>
+    <CardHeader className="flex-row items-center justify-between gap-3">
+      <CardTitle><CalendarDays aria-hidden="true" />Next events</CardTitle>
     </CardHeader>
-    <CardContent className="space-y-3">
+    <CardContent className="space-y-4">
       {calendar?.events.length ? (
         calendar.events.map((event) => <EventRow key={event.id} event={event} />)
       ) : (
-        <PanelMessage message={calendar?.message ?? 'No upcoming events returned.'} />
+        <PanelMessage message={calendar ? (calendar.message ?? 'No upcoming events.') : 'Loading events…'} />
       )}
     </CardContent>
   </Card>

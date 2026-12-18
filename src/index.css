@@ -168,7 +168,7 @@ button:enabled {
     transition: transform 180ms ease, background-color 180ms ease;
   }
 
-  .dashboard-tile:hover, button:enabled:hover {
+  .dashboard-tile:hover, header button.panel-shadow:enabled:hover {
     transform: translateY(-2px);
   }
 }
@@ -178,4 +178,14 @@ button:enabled {
     animation: none !important;
     transition: none !important;
   }
+}
+
+[data-card="coolify"] [data-state] [title]::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  flex: none;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
 }

@@ -24,7 +24,7 @@ export function Greeting(): React.JSX.Element {
         <g fill="#604133">
           <ellipse cx="46" cy="48" rx="2.6" ry="4"/>
           <ellipse cx="70" cy="48" rx="2.6" ry="4"/>
-          <path d="M54 52q4 6 8 0" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/>
+          <path d="M54 52q4 6 8 0" fill="none" stroke="#604133" strokeWidth="2.5" strokeLinecap="round"/>
         </g>
         <g fill="#ff9e7b">
           <ellipse cx="40" cy="55" rx="5" ry="3"/>

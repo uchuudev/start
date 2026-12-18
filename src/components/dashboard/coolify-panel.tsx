@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ExternalLink, ServerCog } from 'lucide-react';
+import { ExternalLink, ServerCog, Cloud } from 'lucide-react';
 
 import { PanelMessage } from '@/components/dashboard/panel-message';
 import { Badge } from '@/components/ui/badge';
@@ -20,7 +20,7 @@ const AppIcon = ({ app }: { app: CoolifyApp }): React.JSX.Element => {
   const [failed, setFailed] = useState(false);
 
   return (
-    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border bg-background">
+    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted">
       {app.faviconUrl && !failed ? (
         <img className="h-5 w-5" src={app.faviconUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
       ) : (
@@ -45,7 +45,7 @@ const AppRow = ({ app }: { app: CoolifyApp }): React.JSX.Element => {
   );
 
   return (
-    <div className="flex items-center justify-between gap-3 rounded-md border bg-background p-3" data-state={app.state}>
+    <div className="flex items-center justify-between gap-2 py-2.5" data-state={app.state}>
       {app.url ? (
         <a href={app.url} className="min-w-0 flex-1 hover:underline" target="_blank" rel="noreferrer">
           {content}
@@ -53,11 +53,11 @@ const AppRow = ({ app }: { app: CoolifyApp }): React.JSX.Element => {
       ) : (
         <div className="min-w-0 flex-1">{content}</div>
       )}
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex max-w-[49%] items-center gap-1 text-center">
         <Badge variant={stateVariant[app.state]} title={app.health ? `${app.status} (${app.health})` : app.status}>
           {app.health && app.health !== 'healthy' ? `${app.status} · ${app.health}` : app.status}
         </Badge>
-        {app.url ? <ExternalLink className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> : null}
+        {app.url ? <ExternalLink className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" /> : null}
       </div>
     </div>
   );
@@ -77,15 +77,11 @@ export const CoolifyPanel = ({ data: coolify }: CoolifyPanelProps): React.JSX.El
 
   return (
     <Card className="dashboard-tile">
-      <CardHeader>
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <CardTitle>Coolify</CardTitle>
-            <CardDescription>{summary(apps)}</CardDescription>
-          </div>
-        </div>
+      <CardHeader className="flex-row items-center justify-between gap-3">
+        <CardTitle><Cloud aria-hidden="true" />Coolify</CardTitle>
+        <CardDescription className="min-w-0 truncate text-right text-xs">{summary(apps)}</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="divide-y">
         {apps.map((app) => (
           <AppRow key={app.id} app={app} />
         ))}
