@@ -24,7 +24,7 @@ export type SettingsPanelProps = {
   cards: SettingsCardInfo[];
 };
 
-const sectionTitle = 'font-mono text-xs font-semibold uppercase text-muted-foreground';
+const sectionTitle = 'text-[0.8125rem] font-medium text-muted-foreground';
 
 /**
  * The gear button and its settings popover: theme (this device), cards (order, visibility,
@@ -89,9 +89,10 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
     <div ref={panelRef} className="relative">
       <Button
         type="button"
-        variant="outline"
+        variant="ghost"
         size="icon"
-        className="bg-card/95 panel-shadow"
+        className="aria-expanded:bg-muted aria-expanded:text-foreground"
+        title="Settings"
         aria-label="Settings"
         aria-expanded={open}
         aria-controls={panelId}
@@ -108,9 +109,9 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
           id={panelId}
           role="dialog"
           aria-label="Settings"
-          className="absolute right-0 top-11 max-h-[calc(100dvh-5rem)] w-[min(22rem,calc(100vw-2rem))] space-y-4 overflow-y-auto rounded-lg border bg-card p-4 text-card-foreground panel-shadow"
+          className="absolute right-0 top-11 z-30 max-h-[calc(100dvh-5.5rem)] sm:max-h-[calc(100dvh-6.5rem)] lg:max-h-[calc(100dvh-7.5rem)] w-[min(23rem,calc(100vw-2rem))] origin-top-right animate-pop space-y-6 overflow-y-auto overscroll-contain rounded-xl border bg-popover p-5 text-popover-foreground shadow-popover"
         >
-          <section className="space-y-2">
+          <section className="space-y-2.5">
             <h2 className={sectionTitle}>Theme</h2>
             <ThemePicker value={theme} onChange={onThemeChange} />
           </section>
@@ -138,11 +139,11 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
                     onSave={(options) => update((current) => setCardOptions(current, item.id, options))}
                   />
                 ) : (
-                  <p className="text-xs text-muted-foreground">Loading options…</p>
+                  <p className="text-[0.8125rem] text-muted-foreground">Loading options…</p>
                 )
               }
             />
-            <p className="text-xs text-muted-foreground">Shared by every device that opens this page.</p>
+            <p className="text-xs leading-4 text-muted-foreground">Drag to reorder. Shared by every device that opens this page.</p>
           </section>
 
           <section className="space-y-2">

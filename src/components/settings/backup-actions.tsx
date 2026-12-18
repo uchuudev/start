@@ -20,16 +20,16 @@ export const BackupActions = ({ disabled, onExport, onImport, onReset, message }
 
   return (
     <>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={onExport}>
+      <div className="-mx-1 flex flex-wrap items-center gap-1">
+        <Button type="button" variant="secondary" size="sm" className="mx-1" onClick={onExport}>
           <Download className="h-3.5 w-3.5" aria-hidden="true" />
           Export
         </Button>
-        <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => fileRef.current?.click()}>
+        <Button type="button" variant="secondary" size="sm" disabled={disabled} onClick={() => fileRef.current?.click()}>
           <Upload className="h-3.5 w-3.5" aria-hidden="true" />
           Import
         </Button>
-        <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={onReset}>
+        <Button type="button" variant="ghost" size="sm" className="ml-auto" disabled={disabled} onClick={onReset}>
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           Reset
         </Button>
@@ -48,7 +48,7 @@ export const BackupActions = ({ disabled, onExport, onImport, onReset, message }
           }}
         />
       </div>
-      <p className="text-xs text-muted-foreground" aria-live="polite">
+      <p className="text-[0.8125rem] leading-5 text-muted-foreground" aria-live="polite">
         {message}
       </p>
     </>
