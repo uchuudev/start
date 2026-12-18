@@ -1,31 +1,110 @@
 # Start
 
-### Version 11
+A self-hosted start page (new-tab page) for a home server. A small Bun server fetches everything server-side, so tokens never reach the browser, and a React page shows it as cards.
 
-Starting to embrace hosting my own things so the new start site aims to showcase this.
-Shows the state of the server it's hosted on, other coolify projects, time in bst+jst, next events in my calendar (fastmail), currency of gbp to usd,jpy,eur and my wanikani reviews.
+Version 11 is built for self-hosting: it shows the state of the server it runs on and the apps deployed next to it on Coolify, plus a few everyday things.
 
-Envs required for certain cards:
+## Cards
+
+| Card | Shows | Needs |
+| --- | --- | --- |
+| Time | Clocks for any time zones (UK and Japan by default) | nothing |
+| Calendar | Next events from one or more CalDAV calendars (Fastmail or any CalDAV server), in the browser's time zone | `FASTMAIL_CALDAV_*` |
+| Currency | Exchange rates from [Frankfurter](https://frankfurter.dev) | nothing (optional `CURRENCY_*`) |
+| WaniKani | Reviews due now, lessons, the next review waves | `WANIKANI_API_TOKEN` |
+| Server | Host CPU, temperature, memory, disk, load | nothing (optional `SYSTEM_TEMPERATURE_*`) |
+| Coolify | Applications and services with their status (running, degraded, exited) and links | `COOLIFY_API_URL`, `COOLIFY_API_TOKEN` |
+
+Configure only the cards you want. A card without its variables shows "not configured"; such cards are hidden by default.
+
+### Settings
+
+The gear button opens the settings: light/dark/system theme, a switch per card, "hide cards that are not configured", and export/import/reset. Settings are stored in the browser (`localStorage`), so each browser has its own. Export gives a JSON file you can import elsewhere; the clocks on the time card can be edited in that file:
+
+```json
+{
+  "version": 1,
+  "theme": "system",
+  "hiddenCards": [],
+  "hideUnconfigured": true,
+  "clocks": [
+    { "label": "UK", "timeZone": "Europe/London" },
+    { "label": "Japan", "timeZone": "Asia/Tokyo" }
+  ]
+}
 ```
-COOLIFY_API_URL="https://coolify.example.com/api/v1"
-COOLIFY_API_TOKEN=""
 
-FASTMAIL_CALDAV_USERNAME="you@example.com"
-FASTMAIL_CALDAV_PASSWORD=""
-FASTMAIL_CALDAV_URL="https://caldav.fastmail.com/dav/calendars/user/you@example.com/calendar-id/"
-FASTMAIL_CALENDAR_LIMIT="6"
-FASTMAIL_CALENDAR_LOOKAHEAD_DAYS="31"
+## Quick start
 
-WANIKANI_API_TOKEN=""
+Needs [Bun](https://bun.sh) 1.2+ (and Node 22.12+ for the Vite/Vitest tooling).
+
+```sh
+bun install
+cp .env.example .env   # fill in the cards you want
+bun run dev            # Vite dev server with the API, on http://localhost:5173
 ```
 
-The server card detects CPU temperatures from Linux thermal zones and hwmon.
-Containers still need access to the host's sensor files. If `/sys` is not
-exposed to the app, mount the host's `/sys` read-only at `/host/sys` and set
-`SYSTEM_TEMPERATURE_ROOT="/host/sys"`. To force a particular sensor, set
-`SYSTEM_TEMPERATURE_PATH` to its `temp*_input` or thermal-zone `temp` file.
-Virtual servers may not expose physical temperature sensors at all.
+Production:
 
-I use helium so set your newtab page by pointing `helium://flags/#custom-ntp` to whereever you are hosting this.
+```sh
+bun run build          # type-check and build into dist/
+bun run start          # serve dist/ and /api on PORT (default 3000)
+```
 
-Built with codex, probably going to design with claude _later_
+Other scripts: `bun run check` (TypeScript), `bun run test` (Vitest), `bun run test:watch`.
+
+## Environment variables
+
+All variables are optional; see [`.env.example`](.env.example).
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PORT` | `3000` | Port for `bun run start`. |
+| `DASHBOARD_DEBUG_ERRORS` | `false` | `true` shows raw upstream error messages in the cards. Debugging only. |
+| `COOLIFY_API_URL` | | Coolify base URL (`COOLIFY_URL` also works). `/api/v1` is added when missing. |
+| `COOLIFY_API_TOKEN` | | Coolify API token with read access. |
+| `COOLIFY_TAG` | | Only list resources with this tag. |
+| `COOLIFY_INCLUDE_SERVICES` | `true` | `false` lists applications only. |
+| `COOLIFY_TIMEOUT_MS` | `5000` | Coolify request timeout. |
+| `FASTMAIL_CALDAV_USERNAME` | | CalDAV username (`FASTMAIL_EMAIL` also works). |
+| `FASTMAIL_CALDAV_PASSWORD` | | CalDAV app password. |
+| `FASTMAIL_CALDAV_URL` | | Calendar collection URL. |
+| `FASTMAIL_CALDAV_URLS` | | Several calendar URLs, comma separated (instead of `FASTMAIL_CALDAV_URL`). |
+| `FASTMAIL_CALENDAR_LIMIT` | `6` | Number of events to show. |
+| `FASTMAIL_CALENDAR_LOOKAHEAD_DAYS` | `31` | How far ahead to look. |
+| `CURRENCY_BASE` | `GBP` | Base currency (ISO code). |
+| `CURRENCY_SYMBOLS` | `USD,JPY,EUR` | Currencies to show, comma separated. |
+| `WANIKANI_API_TOKEN` | | WaniKani API token (read-only is enough). |
+| `SYSTEM_TEMPERATURE_ROOT` | `/sys` | Where to look for `class/thermal` and `class/hwmon`, e.g. a host `/sys` mounted into a container. |
+| `SYSTEM_TEMPERATURE_PATH` | | Force one sensor file (`temp*_input` or a thermal zone's `temp`). |
+
+### Temperature
+
+The server card picks the most CPU-like sensor from Linux thermal zones and hwmon (package/Tctl first, then other CPU sensors; NVMe, GPU and ACPI sensors last). Containers need the host's sensor files: if `/sys` is not visible to the app, mount the host's `/sys` read-only (for example at `/host/sys`) and set `SYSTEM_TEMPERATURE_ROOT=/host/sys`. Virtual servers often have no temperature sensors at all; the card then shows `n/a`.
+
+## Deploy with Coolify (Nixpacks)
+
+The repo ships a [`nixpacks.toml`](nixpacks.toml): Coolify installs with `bun install --frozen-lockfile`, builds with `bun run build` and starts `bun run start`.
+
+1. Create an application from this repository with the Nixpacks build pack.
+2. Set the port to `3000` (or set `PORT`).
+3. Add the environment variables for the cards you want. Mark tokens and passwords as secrets.
+4. Deploy. Pushes to `main` redeploy when automatic deployment is on.
+
+## Security
+
+`/api` has **no authentication**. Anyone who can reach the page can read your calendar events, WaniKani counts, Coolify app names and statuses, and the server's hostname and metrics. Run it only on a private network (LAN or a tailnet such as Tailscale), not on the public internet, or put it behind an authenticating proxy.
+
+What the API does and does not expose:
+
+- Tokens and passwords stay on the server. Responses never contain them, the Coolify URL, or raw upstream responses.
+- Error messages in cards are fixed, safe texts ("Coolify rejected the API token"), unless `DASHBOARD_DEBUG_ERRORS=true`.
+- `/api` only answers `GET` for a fixed list of sections; it does not proxy arbitrary URLs.
+
+## New-tab page in Helium
+
+[Helium](https://helium.computer) can use this as its new-tab page: open `helium://flags/#custom-ntp` and set it to the address where you host the page.
+
+## Development
+
+See [`AGENTS.md`](AGENTS.md) for the layout and conventions.
