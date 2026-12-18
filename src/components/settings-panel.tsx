@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils';
 type SettingsPanelProps = {
   settings: Settings;
   onChange: (update: Settings | ((current: Settings) => Settings)) => void;
-  /** Cards whose server-side config is missing, shown with a hint. */
+  /** Cards whose server-side config is missing; they are hidden and marked here. */
   unconfigured: ReadonlySet<CardId>;
 };
 
@@ -146,7 +146,7 @@ export const SettingsPanel = ({ settings, onChange, unconfigured }: SettingsPane
                   <label className="flex cursor-pointer items-center justify-between gap-3 rounded px-1 py-1 text-sm hover:bg-muted/50">
                     <span>
                       {cardLabels[id]}
-                      {unconfigured.has(id) ? <span className="ml-2 text-xs text-muted-foreground">not configured</span> : null}
+                      {unconfigured.has(id) ? <span className="ml-2 text-xs text-muted-foreground">not configured (see .env.example)</span> : null}
                     </span>
                     <input
                       type="checkbox"
@@ -158,15 +158,6 @@ export const SettingsPanel = ({ settings, onChange, unconfigured }: SettingsPane
                 </li>
               ))}
             </ul>
-            <label className="flex cursor-pointer items-center justify-between gap-3 border-t px-1 pt-2 text-sm">
-              <span>Hide cards that are not configured</span>
-              <input
-                type="checkbox"
-                className="h-4 w-4 accent-[var(--primary)]"
-                checked={settings.hideUnconfigured}
-                onChange={(event) => onChange((current) => ({ ...current, hideUnconfigured: event.target.checked }))}
-              />
-            </label>
           </section>
 
           <section className="space-y-2">
@@ -202,7 +193,7 @@ export const SettingsPanel = ({ settings, onChange, unconfigured }: SettingsPane
               />
             </div>
             <p className="text-xs text-muted-foreground" aria-live="polite">
-              {notice ?? 'Settings live in this browser. Clocks can be edited in the exported JSON.'}
+              {notice ?? 'Settings live in this browser.'}
             </p>
           </section>
         </div>

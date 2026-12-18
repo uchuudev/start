@@ -8,31 +8,18 @@ Version 11 is built for self-hosting: it shows the state of the server it runs o
 
 | Card | Shows | Needs |
 | --- | --- | --- |
-| Time | Clocks for any time zones (UK and Japan by default) | nothing |
+| Time | UK and Japan clocks | nothing |
 | Calendar | Next events from one or more CalDAV calendars (Fastmail or any CalDAV server), in the browser's time zone | `FASTMAIL_CALDAV_*` |
 | Currency | Exchange rates from [Frankfurter](https://frankfurter.dev) | nothing (optional `CURRENCY_*`) |
 | WaniKani | Reviews due now, lessons, the next review waves | `WANIKANI_API_TOKEN` |
 | Server | Host CPU, temperature, memory, disk, load | nothing (optional `SYSTEM_TEMPERATURE_*`) |
 | Coolify | Applications and services with their status (running, degraded, exited) and links | `COOLIFY_API_URL`, `COOLIFY_API_TOKEN` |
 
-Configure only the cards you want. A card without its variables shows "not configured"; such cards are hidden by default.
+Configure only the cards you want; cards without their variables are hidden.
 
 ### Settings
 
-The gear button opens the settings: light/dark/system theme, a switch per card, "hide cards that are not configured", and export/import/reset. Settings are stored in the browser (`localStorage`), so each browser has its own. Export gives a JSON file you can import elsewhere; the clocks on the time card can be edited in that file:
-
-```json
-{
-  "version": 1,
-  "theme": "system",
-  "hiddenCards": [],
-  "hideUnconfigured": true,
-  "clocks": [
-    { "label": "UK", "timeZone": "Europe/London" },
-    { "label": "Japan", "timeZone": "Asia/Tokyo" }
-  ]
-}
-```
+The gear button opens the settings: a light/dark/system theme and a switch per card, plus export/import/reset as a small JSON file (`{"theme": "dark", "hiddenCards": ["wanikani"]}`). Settings are stored in the browser (`localStorage`), so each browser has its own. Cards that are not configured on the server are hidden automatically and marked "not configured" in the settings. The settings format is provisional and will change with the card model (#29).
 
 ## Quick start
 

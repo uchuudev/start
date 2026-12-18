@@ -11,22 +11,17 @@ describe('parseSettings', () => {
 
   it('round-trips exported settings', () => {
     const settings = {
-      version: 1 as const,
       theme: 'dark' as const,
-      hiddenCards: ['wanikani' as const, 'coolify' as const],
-      hideUnconfigured: false,
-      clocks: [{ label: 'NYC', timeZone: 'America/New_York' }]
+      hiddenCards: ['wanikani' as const, 'coolify' as const]
     };
     expect(parseSettings(JSON.parse(JSON.stringify(settings)))).toEqual(settings);
   });
 
-  it('drops unknown cards, bad themes, invalid clocks and extra keys', () => {
+  it('drops unknown cards, bad themes and extra keys', () => {
     expect(
       parseSettings({
         theme: 'neon',
         hiddenCards: ['coolify', 'topsites', 42],
-        hideUnconfigured: 'yes',
-        clocks: [{ label: 'Mars', timeZone: 'Mars/Olympus' }, { label: '', timeZone: 'UTC' }, 'x'],
         token: 'should-not-survive'
       })
     ).toEqual({ ...defaultSettings, hiddenCards: ['coolify'] });

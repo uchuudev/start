@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import type { Clock } from '@/lib/settings';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
-type DateTimePanelProps = {
-  clocks: Clock[];
-};
+const clocks = [
+  { label: 'UK', timeZone: 'Europe/London' },
+  { label: 'Japan', timeZone: 'Asia/Tokyo' }
+] as const;
 
 const timeFormatter = (timeZone: string): Intl.DateTimeFormat =>
   new Intl.DateTimeFormat('en-GB', {
@@ -25,7 +25,7 @@ const dateFormatter = (timeZone: string): Intl.DateTimeFormat =>
     timeZone
   });
 
-export const DateTimePanel = ({ clocks }: DateTimePanelProps): React.JSX.Element => {
+export const DateTimePanel = (): React.JSX.Element => {
   const [now, setNow] = useState(() => new Date());
   const formatters = useMemo(
     () =>
@@ -34,7 +34,7 @@ export const DateTimePanel = ({ clocks }: DateTimePanelProps): React.JSX.Element
         time: timeFormatter(clock.timeZone),
         date: dateFormatter(clock.timeZone)
       })),
-    [clocks]
+    []
   );
 
   useEffect(() => {
@@ -48,7 +48,7 @@ export const DateTimePanel = ({ clocks }: DateTimePanelProps): React.JSX.Element
         <div className="flex items-center justify-between gap-4">
           <div>
             <CardTitle>Time</CardTitle>
-            <CardDescription>{clocks.map((clock) => clock.label).join(' and ')}</CardDescription>
+            <CardDescription>UK and Japan</CardDescription>
           </div>
         </div>
       </CardHeader>

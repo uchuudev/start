@@ -13,62 +13,21 @@ export const cardLabels: Record<CardId, string> = {
 export const themes = ['system', 'light', 'dark'] as const;
 export type Theme = (typeof themes)[number];
 
-export type Clock = {
-  label: string;
-  timeZone: string;
-};
-
+// Provisional: the card model and settings storage are reworked in #29.
 export type Settings = {
-  version: 1;
   theme: Theme;
   /** Cards the user switched off. */
   hiddenCards: CardId[];
-  /** Hide cards whose server-side env config is missing. */
-  hideUnconfigured: boolean;
-  /** Clocks on the time card. Edit them through export/import. */
-  clocks: Clock[];
 };
 
 export const defaultSettings: Settings = {
-  version: 1,
   theme: 'system',
-  hiddenCards: [],
-  hideUnconfigured: true,
-  clocks: [
-    { label: 'UK', timeZone: 'Europe/London' },
-    { label: 'Japan', timeZone: 'Asia/Tokyo' }
-  ]
+  hiddenCards: []
 };
 
 export const storageKey = 'start:settings';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const isTimeZone = (value: string): boolean => {
-  try {
-    new Intl.DateTimeFormat('en-GB', { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-const parseClocks = (value: unknown): Clock[] | undefined => {
-  if (!Array.isArray(value)) {
-    return undefined;
-  }
-
-  const clocks = value
-    .filter(isRecord)
-    .map((clock) => ({
-      label: typeof clock.label === 'string' ? clock.label.trim().slice(0, 24) : '',
-      timeZone: typeof clock.timeZone === 'string' ? clock.timeZone.trim() : ''
-    }))
-    .filter((clock) => clock.label && clock.timeZone && isTimeZone(clock.timeZone))
-    .slice(0, 6);
-
-  return clocks.length ? clocks : undefined;
-};
 
 /**
  * Turns anything (stored or imported JSON) into valid settings. Unknown keys are dropped and
@@ -83,15 +42,8 @@ export const parseSettings = (value: unknown): Settings => {
   const hiddenCards = Array.isArray(value.hiddenCards)
     ? cardIds.filter((id) => (value.hiddenCards as unknown[]).includes(id))
     : defaultSettings.hiddenCards;
-  const hideUnconfigured = typeof value.hideUnconfigured === 'boolean' ? value.hideUnconfigured : defaultSettings.hideUnconfigured;
 
-  return {
-    version: 1,
-    theme,
-    hiddenCards,
-    hideUnconfigured,
-    clocks: parseClocks(value.clocks) ?? defaultSettings.clocks
-  };
+  return { theme, hiddenCards };
 };
 
 export const loadSettings = (): Settings => {

@@ -43,10 +43,10 @@ export default function App(): React.JSX.Element {
     () => new Set<CardId>(unconfiguredKey ? (unconfiguredKey.split(',') as CardId[]) : []),
     [unconfiguredKey]
   );
-  const visible = (id: CardId): boolean => enabledCards.includes(id) && !(settings.hideUnconfigured && unconfigured.has(id));
+  const visible = (id: CardId): boolean => enabledCards.includes(id) && !unconfigured.has(id);
 
   const cards: Record<CardId, React.JSX.Element> = {
-    time: <DateTimePanel clocks={settings.clocks} />,
+    time: <DateTimePanel />,
     calendar: <NextEventsPanel fastmail={data.fastmail ?? null} />,
     currency: <CurrencyPanel currency={data.currency ?? null} />,
     wanikani: <WanikaniPanel wanikani={data.wanikani ?? null} />,
