@@ -1,21 +1,20 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { getCurrency, getCurrencyConfig, parseFrankfurter } from '../currency';
-import { clearCache } from '../shared';
-
-afterEach(() => clearCache());
+import { loadCard } from '../../cards/__tests__/load-card';
+import { currencyCard } from '../../cards/currency';
+import { getCurrencyConfig, parseFrankfurter } from '../currency';
 
 describe('getCurrencyConfig', () => {
   it('defaults to GBP against USD, JPY and EUR', () => {
     vi.stubEnv('CURRENCY_BASE', '');
     vi.stubEnv('CURRENCY_SYMBOLS', '');
-    expect(getCurrencyConfig()).toEqual({ base: 'GBP', symbols: ['USD', 'JPY', 'EUR'] });
+    expect(getCurrencyConfig(process.env)).toEqual({ base: 'GBP', symbols: ['USD', 'JPY', 'EUR'] });
   });
 
   it('reads overrides, drops invalid codes, duplicates and the base itself', () => {
     vi.stubEnv('CURRENCY_BASE', 'usd');
     vi.stubEnv('CURRENCY_SYMBOLS', 'eur, jpy,EUR,USD,nope,,GBP');
-    expect(getCurrencyConfig()).toEqual({ base: 'USD', symbols: ['EUR', 'JPY', 'GBP'] });
+    expect(getCurrencyConfig(process.env)).toEqual({ base: 'USD', symbols: ['EUR', 'JPY', 'GBP'] });
   });
 });
 
@@ -48,12 +47,40 @@ describe('parseFrankfurter', () => {
   });
 });
 
-describe('getCurrency', () => {
+describe('currency card', () => {
+  it('needs no configuration', () => {
+    expect(currencyCard.isConfigured({})).toBe(true);
+  });
+
+  it('maps Frankfurter rates for the configured currencies', async () => {
+    vi.stubEnv('CURRENCY_BASE', 'GBP');
+    vi.stubEnv('CURRENCY_SYMBOLS', 'USD,JPY');
+    const fetchMock = vi.fn(async (_url: string | URL) =>
+      Response.json({ base: 'GBP', date: '2026-12-18', rates: { USD: 1.27, JPY: 196.5 } })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const section = await loadCard('currency');
+    expect(section).toMatchObject({ status: 'ready', message: 'Rates for 2026-12-18', base: { currency: 'GBP' } });
+    expect(section.rates.map((rate) => [rate.currency, rate.rate])).toEqual([
+      ['USD', 1.27],
+      ['JPY', 196.5]
+    ]);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe('https://api.frankfurter.dev/v1/latest?base=GBP&symbols=USD%2CJPY');
+  });
+
+  it('parses base and symbol options, keeping env defaults for bad values', () => {
+    const defaults = currencyCard.options.defaults({ CURRENCY_BASE: 'EUR', CURRENCY_SYMBOLS: 'USD' });
+    expect(defaults).toEqual({ base: 'EUR', symbols: ['USD'] });
+    expect(currencyCard.options.parse({ base: 'jpy', symbols: ['gbp', 'JPY', 'x'] }, defaults)).toEqual({ base: 'JPY', symbols: ['GBP'] });
+    expect(currencyCard.options.parse({ base: 12, symbols: 'USD' }, defaults)).toEqual(defaults);
+  });
+
   it('returns an error section instead of throwing when the API fails', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('down', { status: 503 })));
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-    const section = await getCurrency();
+    const section = await loadCard('currency');
     expect(section.status).toBe('error');
     expect(section.message).toBe('Currency rates are unavailable.');
     expect(section.rates).toEqual([]);

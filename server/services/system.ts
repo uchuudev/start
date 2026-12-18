@@ -4,9 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
-import type { SystemSection } from '../../src/types/dashboard';
+import type { SectionMeta, SystemSection } from '../../src/types/dashboard';
 
-import { readyMeta } from './shared';
+import { getEnv, readyMeta, type CardEnv } from './shared';
 
 const execFileAsync = promisify(execFile);
 
@@ -118,8 +118,8 @@ const getHwmonCandidates = async (sysRoot: string): Promise<TemperatureCandidate
   }
 };
 
-export const getTemperature = async (): Promise<number | undefined> => {
-  const configuredPath = process.env.SYSTEM_TEMPERATURE_PATH?.trim();
+export const getTemperature = async (env: CardEnv): Promise<number | undefined> => {
+  const configuredPath = getEnv('SYSTEM_TEMPERATURE_PATH', env);
   if (configuredPath) {
     const configuredTemperature = await readTemperature(configuredPath);
     if (configuredTemperature != null) {
@@ -127,7 +127,7 @@ export const getTemperature = async (): Promise<number | undefined> => {
     }
   }
 
-  const sysRoot = process.env.SYSTEM_TEMPERATURE_ROOT?.trim() || '/sys';
+  const sysRoot = getEnv('SYSTEM_TEMPERATURE_ROOT', env) ?? '/sys';
   const candidates = await Promise.all([
     getThermalZoneCandidates(sysRoot),
     getHwmonCandidates(sysRoot)
@@ -165,15 +165,15 @@ const getDisk = async (): Promise<SystemSection['disk']> => {
   }
 };
 
-export const getSystem = async (): Promise<SystemSection> => {
+/** Host facts that need no I/O; also the fallback when the full metrics fail. */
+export const basicSystem = (meta: SectionMeta): SystemSection => {
   const cpus = os.cpus();
   const totalMemory = os.totalmem();
   const freeMemory = os.freemem();
   const usedMemory = totalMemory - freeMemory;
-  const [temperatureCelsius, disk] = await Promise.all([getTemperature(), getDisk()]);
 
   return {
-    ...readyMeta(),
+    ...meta,
     hostname: os.hostname(),
     platform: os.platform(),
     arch: os.arch(),
@@ -187,8 +187,17 @@ export const getSystem = async (): Promise<SystemSection> => {
       used: usedMemory,
       usedPercent: totalMemory > 0 ? Math.round((usedMemory / totalMemory) * 100) : 0
     },
-    disk,
-    temperatureCelsius,
     nodeVersion: process.version
+  };
+};
+
+/** CPU, memory, disk, load and temperature of the host the server runs on. */
+export const getSystem = async (env: CardEnv): Promise<SystemSection> => {
+  const [temperatureCelsius, disk] = await Promise.all([getTemperature(env), getDisk()]);
+
+  return {
+    ...basicSystem(readyMeta()),
+    disk,
+    temperatureCelsius
   };
 };

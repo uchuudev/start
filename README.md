@@ -19,7 +19,19 @@ Configure only the cards you want; cards without their variables are hidden.
 
 ### Settings
 
-The gear button opens the settings: a light/dark/system theme and a switch per card, plus export/import/reset as a small JSON file (`{"theme": "dark", "hiddenCards": ["wanikani"]}`). Settings are stored in the browser (`localStorage`), so each browser has its own. Cards that are not configured on the server are hidden automatically and marked "not configured" in the settings. The settings format is provisional and will change with the card model (#29).
+The gear button opens the settings: a light/dark/system theme and a switch per card, plus export/import/reset as a small JSON file (`{"theme": "dark", "hiddenCards": ["wanikani"]}`). Settings are stored in the browser (`localStorage`), so each browser has its own. Cards that are not configured on the server are hidden automatically and marked "not configured" in the settings. The settings format is provisional: #33 moves settings to the server (shared between devices) with card order and per-card options.
+
+### API and caching
+
+The page reads three endpoints (all `GET`, JSON):
+
+| Endpoint | Returns |
+| --- | --- |
+| `/api/cards` | Every card with its id, title, description and whether it is configured. No env values. |
+| `/api/dashboard` | The data of every configured server card, keyed by card id. |
+| `/api/dashboard/<id>` | One card's data; `404` for unknown cards, unconfigured cards and cards that render in the browser only (Time). |
+
+Each card has its own timeout; a slow or failing upstream turns into an error message in that card only. Upstream responses are cached in memory per card (Coolify 30 s, WaniKani 60 s, Calendar 90 s, Currency 1 h; Server metrics are live). After that a card is served from the cache once more while it reloads in the background (stale-while-revalidate), for at most a few minutes (6 h for currency rates); failures are never cached.
 
 ## Quick start
 
@@ -86,7 +98,7 @@ What the API does and does not expose:
 
 - Tokens and passwords stay on the server. Responses never contain them, the Coolify URL, or raw upstream responses.
 - Error messages in cards are fixed, safe texts ("Coolify rejected the API token"), unless `DASHBOARD_DEBUG_ERRORS=true`.
-- `/api` only answers `GET` for a fixed list of sections; it does not proxy arbitrary URLs.
+- `/api` only answers `GET` for a fixed list of cards; it does not proxy arbitrary URLs.
 
 ## New-tab page in Helium
 

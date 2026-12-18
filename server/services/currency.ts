@@ -1,6 +1,6 @@
 import type { CurrencyRate, CurrencySection } from '../../src/types/dashboard';
 
-import { cached, ensureOk, errorMeta, getEnv, readyMeta, ServiceError, withTimeout } from './shared';
+import { ensureOk, getEnv, readyMeta, ServiceError, withTimeout, type CardEnv } from './shared';
 
 type FrankfurterResponse = {
   base?: unknown;
@@ -10,18 +10,22 @@ type FrankfurterResponse = {
 
 const currencyCode = /^[A-Z]{3}$/;
 
-const parseCodes = (raw: string | undefined, fallback: string[]): string[] => {
-  const codes = (raw ?? '')
-    .split(',')
+/** Valid, unique ISO 4217 codes from a comma-separated string or a list; `fallback` when none are valid. */
+export const parseCurrencyCodes = (raw: string | readonly unknown[] | undefined, fallback: string[]): string[] => {
+  const codes = (typeof raw === 'string' ? raw.split(',') : (raw ?? []))
+    .filter((code): code is string => typeof code === 'string')
     .map((code) => code.trim().toUpperCase())
     .filter((code) => currencyCode.test(code));
 
   return codes.length ? [...new Set(codes)] : fallback;
 };
 
-export const getCurrencyConfig = (): { base: string; symbols: string[] } => {
-  const base = parseCodes(getEnv('CURRENCY_BASE'), ['GBP'])[0] ?? 'GBP';
-  const symbols = parseCodes(getEnv('CURRENCY_SYMBOLS'), ['USD', 'JPY', 'EUR']).filter((code) => code !== base);
+export type CurrencyConfig = { base: string; symbols: string[] };
+
+/** Base and target currencies from `CURRENCY_BASE` and `CURRENCY_SYMBOLS`, with defaults. */
+export const getCurrencyConfig = (env: CardEnv): CurrencyConfig => {
+  const base = parseCurrencyCodes(getEnv('CURRENCY_BASE', env), ['GBP'])[0] ?? 'GBP';
+  const symbols = parseCurrencyCodes(getEnv('CURRENCY_SYMBOLS', env), ['USD', 'JPY', 'EUR']).filter((code) => code !== base);
 
   return { base, symbols };
 };
@@ -51,7 +55,7 @@ export const formatAmount = (currency: string, amount: number): string => {
   }
 };
 
-export const baseCurrency = (base = getCurrencyConfig().base): CurrencySection['base'] => ({
+export const baseCurrency = (base: string): CurrencySection['base'] => ({
   currency: base,
   symbol: currencySymbol(base),
   amount: formatAmount(base, 1)
@@ -80,8 +84,8 @@ export const parseFrankfurter = (data: FrankfurterResponse, base: string, symbol
   };
 };
 
-const loadCurrency = async (): Promise<CurrencySection> => {
-  const { base, symbols } = getCurrencyConfig();
+/** Loads the latest rates from Frankfurter. Throws on failure. */
+export const loadCurrency = async ({ base, symbols }: CurrencyConfig): Promise<CurrencySection> => {
   const url = new URL('https://api.frankfurter.dev/v1/latest');
   url.searchParams.set('base', base);
   url.searchParams.set('symbols', symbols.join(','));
@@ -90,17 +94,4 @@ const loadCurrency = async (): Promise<CurrencySection> => {
   await ensureOk(response, 'Currency request');
 
   return parseFrankfurter((await response.json()) as FrankfurterResponse, base, symbols);
-};
-
-export const getCurrency = async (): Promise<CurrencySection> => {
-  try {
-    const { base, symbols } = getCurrencyConfig();
-    return await cached(`currency:${base}:${symbols.join(',')}`, 60 * 60 * 1000, loadCurrency);
-  } catch (error) {
-    return {
-      ...errorMeta(error, 'Currency rates are unavailable.'),
-      base: baseCurrency(),
-      rates: []
-    };
-  }
 };

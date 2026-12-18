@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getCoolify, mapCoolifyResource, normalizeBaseUrl, parseCoolifyStatus } from '../coolify';
-import { clearCache } from '../shared';
+import { loadCard } from '../../cards/__tests__/load-card';
+import { coolifyCard } from '../../cards/coolify';
+import { mapCoolifyResource, normalizeBaseUrl, parseCoolifyStatus } from '../coolify';
 
 const TOKEN = '1|test-token-value';
 
@@ -13,8 +14,6 @@ beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
-
-afterEach(() => clearCache());
 
 type Route = (url: URL, init?: RequestInit) => Response | Promise<Response>;
 
@@ -89,15 +88,30 @@ describe('mapCoolifyResource', () => {
   });
 });
 
-describe('getCoolify', () => {
-  it('reports missing configuration without calling the API', async () => {
-    vi.stubEnv('COOLIFY_API_TOKEN', '');
-    const fetchMock = mockFetch({});
+describe('coolify card', () => {
+  it('is configured only with a URL and a token', () => {
+    expect(coolifyCard.isConfigured({ COOLIFY_API_URL: 'https://coolify.example.com', COOLIFY_API_TOKEN: 'x' })).toBe(true);
+    expect(coolifyCard.isConfigured({ COOLIFY_URL: 'https://coolify.example.com', COOLIFY_API_TOKEN: 'x' })).toBe(true);
+    expect(coolifyCard.isConfigured({ COOLIFY_API_URL: 'https://coolify.example.com', COOLIFY_API_TOKEN: '  ' })).toBe(false);
+    expect(coolifyCard.isConfigured({ COOLIFY_API_TOKEN: 'x' })).toBe(false);
+    expect(coolifyCard.isConfigured({})).toBe(false);
+  });
 
-    const section = await getCoolify();
-    expect(section).toMatchObject({ status: 'missing-config', apps: [] });
-    expect(section.message).toMatch(/COOLIFY_API_URL and COOLIFY_API_TOKEN/);
-    expect(fetchMock).not.toHaveBeenCalled();
+  it('hides apps named in the hidden option', async () => {
+    mockFetch({
+      '/api/v1/applications': () => Response.json([{ uuid: 'a1', name: 'web', status: 'running' }, { uuid: 'a2', name: 'Admin', status: 'running' }]),
+      '/api/v1/services': () => Response.json([])
+    });
+
+    const section = await loadCard('coolify', { options: { hidden: ['admin', 42] } });
+    expect(section.apps.map((app) => app.name)).toEqual(['web']);
+  });
+
+  it('parses the hidden option defensively', () => {
+    const defaults = coolifyCard.options.defaults({});
+    expect(defaults).toEqual({ hidden: [] });
+    expect(coolifyCard.options.parse({ hidden: [' a ', 'a', '', 7] }, defaults)).toEqual({ hidden: ['a'] });
+    expect(coolifyCard.options.parse('junk', defaults)).toEqual({ hidden: [] });
   });
 
   it('lists applications and services, problems first, with a bearer token and no redirects', async () => {
@@ -110,7 +124,7 @@ describe('getCoolify', () => {
       '/api/v1/services': () => Response.json([{ uuid: 's1', name: 'analytics', status: 'running:unhealthy' }])
     });
 
-    const section = await getCoolify();
+    const section = await loadCard('coolify');
     expect(section.status).toBe('ready');
     expect(section.apps.map((app) => [app.name, app.state])).toEqual([
       ['api', 'down'],
@@ -128,7 +142,7 @@ describe('getCoolify', () => {
     vi.stubEnv('COOLIFY_INCLUDE_SERVICES', 'false');
     const fetchMock = mockFetch({ '/api/v1/applications': () => Response.json([]) });
 
-    expect((await getCoolify()).status).toBe('ready');
+    expect((await loadCard('coolify')).status).toBe('ready');
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe('https://coolify.example.com/api/v1/applications?tag=homelab');
   });
@@ -139,7 +153,7 @@ describe('getCoolify', () => {
       '/api/v1/services': () => new Response('boom', { status: 500 })
     });
 
-    const section = await getCoolify();
+    const section = await loadCard('coolify');
     expect(section.status).toBe('ready');
     expect(section.apps.map((app) => app.name)).toEqual(['web']);
   });
@@ -158,7 +172,7 @@ describe('getCoolify', () => {
   ])('gives a clear message for %s and never leaks the token', async (_label, respond, message) => {
     mockFetch({ '/api/v1/applications': respond, '/api/v1/services': () => Response.json([]) });
 
-    const section = await getCoolify();
+    const section = await loadCard('coolify');
     expect(section.status).toBe('error');
     expect(section.message).toMatch(message);
     expect(JSON.stringify(section)).not.toContain(TOKEN);
@@ -168,7 +182,7 @@ describe('getCoolify', () => {
   it('reports an unreachable host', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('fetch failed'))));
 
-    const section = await getCoolify();
+    const section = await loadCard('coolify');
     expect(section).toMatchObject({ status: 'error', message: 'Could not reach Coolify. Check COOLIFY_API_URL.' });
   });
 
@@ -176,7 +190,7 @@ describe('getCoolify', () => {
     vi.stubEnv('COOLIFY_TIMEOUT_MS', '20');
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => undefined)));
 
-    const section = await getCoolify();
+    const section = await loadCard('coolify');
     expect(section).toMatchObject({ status: 'error', message: 'Coolify did not answer within 20ms.' });
   });
 });

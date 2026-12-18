@@ -1,6 +1,6 @@
 import type { WanikaniReviewBucket, WanikaniSection } from '../../src/types/dashboard';
 
-import { cached, ensureOk, errorMeta, getEnv, missingConfig, readyMeta, ServiceError, withTimeout } from './shared';
+import { ensureOk, readyMeta, ServiceError, withTimeout } from './shared';
 
 type SummaryBucket = {
   available_at: string;
@@ -40,17 +40,8 @@ export const mapWanikaniSummary = (summary: WanikaniSummary, now: number): Wanik
   };
 };
 
-const loadWanikani = async (): Promise<WanikaniSection> => {
-  const token = getEnv('WANIKANI_API_TOKEN');
-  if (!token) {
-    return {
-      ...missingConfig('Set WANIKANI_API_TOKEN to show reviews and lessons.'),
-      reviewsAvailable: 0,
-      lessonsAvailable: 0,
-      upcomingReviews: []
-    };
-  }
-
+/** Loads the WaniKani summary with the given API token. Throws on failure. */
+export const loadWanikani = async (token: string, now = Date.now()): Promise<WanikaniSection> => {
   const response = await withTimeout((signal) =>
     fetch('https://api.wanikani.com/v2/summary', {
       signal,
@@ -66,18 +57,5 @@ const loadWanikani = async (): Promise<WanikaniSection> => {
   }
   await ensureOk(response, 'WaniKani summary request');
 
-  return mapWanikaniSummary((await response.json()) as WanikaniSummary, Date.now());
-};
-
-export const getWanikani = async (): Promise<WanikaniSection> => {
-  try {
-    return await cached('wanikani', 60_000, loadWanikani);
-  } catch (error) {
-    return {
-      ...errorMeta(error, 'WaniKani summary is unavailable.'),
-      reviewsAvailable: 0,
-      lessonsAvailable: 0,
-      upcomingReviews: []
-    };
-  }
+  return mapWanikaniSummary((await response.json()) as WanikaniSummary, now);
 };

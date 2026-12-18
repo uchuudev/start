@@ -1,19 +1,9 @@
-export const cardIds = ['time', 'calendar', 'currency', 'wanikani', 'server', 'coolify'] as const;
-export type CardId = (typeof cardIds)[number];
-
-export const cardLabels: Record<CardId, string> = {
-  time: 'Time',
-  calendar: 'Calendar',
-  currency: 'Currency',
-  wanikani: 'WaniKani',
-  server: 'Server',
-  coolify: 'Coolify'
-};
+import { cardIds, type CardId } from '@/types/cards';
 
 export const themes = ['system', 'light', 'dark'] as const;
 export type Theme = (typeof themes)[number];
 
-// Provisional: the card model and settings storage are reworked in #29.
+// Provisional: #33 replaces this with server-side settings (order, per-card options).
 export type Settings = {
   theme: Theme;
   /** Cards the user switched off. */

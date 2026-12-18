@@ -3,13 +3,11 @@ import { Cpu, HardDrive, MemoryStick, Thermometer } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { formatBytes, formatDuration, formatNumber } from '@/lib/format';
-import type { SystemSection } from '@/types/dashboard';
+import type { CardProps } from '@/cards/types';
 
-type SystemPanelProps = {
-  system: SystemSection | null;
-};
+type SystemPanelProps = CardProps<'server'>;
 
-export const SystemPanel = ({ system }: SystemPanelProps): React.JSX.Element => (
+export const SystemPanel = ({ data: system }: SystemPanelProps): React.JSX.Element => (
   <Card className="dashboard-tile">
     <CardHeader>
       <div className="flex items-start justify-between gap-4">

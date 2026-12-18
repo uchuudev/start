@@ -1,12 +1,18 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-import { getDashboard, getDashboardSection } from './api';
+import { getDashboard, getDashboardCard, listCards } from './api';
 import { setSecurityHeaders } from './headers';
 
 const getRequestTimeZone = (request: IncomingMessage): string | undefined => {
   const value = request.headers['x-time-zone'];
   return Array.isArray(value) ? value[0] : value;
 };
+
+const notFoundMessages = {
+  'not-found': 'Card not found',
+  'not-configured': 'Card not configured',
+  'client-only': 'Card has no server data'
+} as const;
 
 const sendJson = (response: ServerResponse, statusCode: number, payload: unknown): void => {
   response.statusCode = statusCode;
@@ -24,6 +30,11 @@ export const handleApiRequest = async (request: IncomingMessage, response: Serve
     return;
   }
 
+  if (url.pathname === '/cards' || url.pathname === '/api/cards') {
+    sendJson(response, 200, listCards());
+    return;
+  }
+
   if (url.pathname === '/dashboard' || url.pathname === '/api/dashboard') {
     try {
       sendJson(response, 200, await getDashboard(getRequestTimeZone(request)));
@@ -36,20 +47,19 @@ export const handleApiRequest = async (request: IncomingMessage, response: Serve
     return;
   }
 
-  const sectionMatch = url.pathname.match(/^\/(?:api\/)?dashboard\/([^/]+)$/);
-  if (sectionMatch) {
+  const cardMatch = url.pathname.match(/^\/(?:api\/)?dashboard\/([^/]+)$/);
+  if (cardMatch) {
     try {
-      const section = await getDashboardSection(sectionMatch[1] ?? '', getRequestTimeZone(request));
-      if (!section) {
-        sendJson(response, 404, { error: 'Dashboard section not found' });
-        return;
+      const result = await getDashboardCard(cardMatch[1] ?? '', getRequestTimeZone(request));
+      if (result.status === 'ok') {
+        sendJson(response, 200, result.payload);
+      } else {
+        sendJson(response, 404, { error: notFoundMessages[result.status] });
       }
-
-      sendJson(response, 200, section);
     } catch (error) {
       console.error(error);
       sendJson(response, 500, {
-        error: 'Dashboard section request failed'
+        error: 'Card request failed'
       });
     }
     return;

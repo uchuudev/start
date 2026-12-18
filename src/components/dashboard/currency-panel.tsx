@@ -1,10 +1,8 @@
 import { PanelMessage } from '@/components/dashboard/panel-message';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import type { CurrencySection } from '@/types/dashboard';
+import type { CardProps } from '@/cards/types';
 
-type CurrencyPanelProps = {
-  currency: CurrencySection | null;
-};
+type CurrencyPanelProps = CardProps<'currency'>;
 
 const getRateDate = (message: string | undefined): string | null => {
   if (!message?.startsWith('Rates for ')) {
@@ -14,7 +12,7 @@ const getRateDate = (message: string | undefined): string | null => {
   return message.replace('Rates for ', '');
 };
 
-export const CurrencyPanel = ({ currency }: CurrencyPanelProps): React.JSX.Element => {
+export const CurrencyPanel = ({ data: currency }: CurrencyPanelProps): React.JSX.Element => {
   const rates = currency?.rates ?? [];
 
   return (

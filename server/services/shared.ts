@@ -1,10 +1,5 @@
 import type { SectionMeta } from '../../src/types/dashboard';
 
-export const missingConfig = (message: string): SectionMeta => ({
-  status: 'missing-config',
-  message
-});
-
 /**
  * An error whose message is safe to show in the browser: it must never contain tokens,
  * passwords, upstream URLs or response bodies.
@@ -40,13 +35,17 @@ export const readyMeta = (): SectionMeta => ({
   updatedAt: new Date().toISOString()
 });
 
-export const getEnv = (name: string): string | undefined => {
-  const value = process.env[name]?.trim();
+/** The environment a card reads its configuration from: `process.env` in production, a plain object in tests. */
+export type CardEnv = Readonly<Record<string, string | undefined>>;
+
+/** A trimmed env value, or `undefined` when it is unset or blank. */
+export const getEnv = (name: string, env: CardEnv): string | undefined => {
+  const value = env[name]?.trim();
   return value ? value : undefined;
 };
 
-export const getEnvNumber = (name: string, fallback: number): number => {
-  const value = getEnv(name);
+export const getEnvNumber = (name: string, fallback: number, env: CardEnv): number => {
+  const value = getEnv(name, env);
   if (!value) {
     return fallback;
   }
@@ -54,6 +53,14 @@ export const getEnvNumber = (name: string, fallback: number): number => {
   const parsed = Number.parseInt(value, 10);
   return Number.isFinite(parsed) ? parsed : fallback;
 };
+
+/** Thrown by `withTimeout`. The message is generic, so it is safe to show. */
+export class TimeoutError extends Error {
+  constructor(timeoutMs: number) {
+    super(`Request timed out after ${timeoutMs}ms`);
+    this.name = 'TimeoutError';
+  }
+}
 
 export const withTimeout = async <T>(
   run: (signal: AbortSignal) => Promise<T>,
@@ -64,7 +71,7 @@ export const withTimeout = async <T>(
   const deadline = new Promise<never>((_, reject) => {
     timeout = setTimeout(() => {
       controller.abort();
-      reject(new Error(`Request timed out after ${timeoutMs}ms`));
+      reject(new TimeoutError(timeoutMs));
     }, timeoutMs);
   });
 
@@ -75,31 +82,6 @@ export const withTimeout = async <T>(
       clearTimeout(timeout);
     }
   }
-};
-
-type CacheEntry<T> = {
-  expiresAt: number;
-  value: T;
-};
-
-const cache = new Map<string, CacheEntry<unknown>>();
-
-export const clearCache = (): void => {
-  cache.clear();
-};
-
-export const cached = async <T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<T> => {
-  const cachedValue = cache.get(key);
-  if (cachedValue && cachedValue.expiresAt > Date.now()) {
-    return cachedValue.value as T;
-  }
-
-  const value = await load();
-  cache.set(key, {
-    expiresAt: Date.now() + ttlMs,
-    value
-  });
-  return value;
 };
 
 export const ensureOk = async (response: Response, label: string): Promise<void> => {

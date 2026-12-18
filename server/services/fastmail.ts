@@ -1,12 +1,12 @@
 import ICAL from 'ical.js';
 import { XMLParser } from 'fast-xml-parser';
 
-import type { CalendarEvent, FastmailSection } from '../../src/types/dashboard';
+import type { CalendarEvent, CalendarSection } from '../../src/types/dashboard';
 
-import { cached, ensureOk, errorMeta, getEnv, getEnvNumber, missingConfig, readyMeta, ServiceError, withTimeout } from './shared';
+import { ensureOk, getEnv, getEnvNumber, readyMeta, ServiceError, withTimeout, type CardEnv } from './shared';
 
-const getCalendarUrls = (): string[] => {
-  const urls = getEnv('FASTMAIL_CALDAV_URLS') ?? getEnv('FASTMAIL_CALDAV_URL');
+const getCalendarUrls = (env: CardEnv): string[] => {
+  const urls = getEnv('FASTMAIL_CALDAV_URLS', env) ?? getEnv('FASTMAIL_CALDAV_URL', env);
   if (!urls) {
     return [];
   }
@@ -248,22 +248,36 @@ const fetchCalendarUrl = async (
   return parseCalendarMultistatus(await response.text(), start, end, timeZone);
 };
 
-const loadCalendar = async (timeZone: string): Promise<FastmailSection['calendar']> => {
-  const username = getEnv('FASTMAIL_CALDAV_USERNAME') ?? getEnv('FASTMAIL_EMAIL');
-  const password = getEnv('FASTMAIL_CALDAV_PASSWORD');
-  const urls = getCalendarUrls();
+export type CalendarConfig = {
+  username: string;
+  password: string;
+  urls: string[];
+};
 
-  if (!username || !password || urls.length === 0) {
-    return {
-      ...missingConfig('Set FASTMAIL_CALDAV_USERNAME, FASTMAIL_CALDAV_PASSWORD, and FASTMAIL_CALDAV_URL.'),
-      events: []
-    };
-  }
+/** CalDAV login and calendar URLs from env, or `undefined` when any of them is missing. */
+export const calendarConfig = (env: CardEnv): CalendarConfig | undefined => {
+  const username = getEnv('FASTMAIL_CALDAV_USERNAME', env) ?? getEnv('FASTMAIL_EMAIL', env);
+  const password = getEnv('FASTMAIL_CALDAV_PASSWORD', env);
+  const urls = getCalendarUrls(env);
 
+  return username && password && urls.length ? { username, password, urls } : undefined;
+};
+
+/** Look-ahead and event limit from `FASTMAIL_CALENDAR_*`, with defaults. */
+export const calendarDefaults = (env: CardEnv): { lookAheadDays: number; limit: number } => ({
+  lookAheadDays: getEnvNumber('FASTMAIL_CALENDAR_LOOKAHEAD_DAYS', 31, env),
+  limit: getEnvNumber('FASTMAIL_CALENDAR_LIMIT', 6, env)
+});
+
+/** Loads the next events from every configured calendar. Throws on failure. */
+export const loadCalendar = async (
+  { username, password, urls }: CalendarConfig,
+  { lookAheadDays, limit }: { lookAheadDays: number; limit: number },
+  requestedTimeZone: string | undefined
+): Promise<CalendarSection> => {
+  const timeZone = normalizeTimeZone(requestedTimeZone);
   const now = new Date();
-  const days = getEnvNumber('FASTMAIL_CALENDAR_LOOKAHEAD_DAYS', 31);
-  const limit = getEnvNumber('FASTMAIL_CALENDAR_LIMIT', 6);
-  const end = new Date(now.getTime() + days * 86_400_000);
+  const end = new Date(now.getTime() + lookAheadDays * 86_400_000);
 
   const events = (
     await Promise.all(urls.map((url) => fetchCalendarUrl(url, username, password, now, end, timeZone)))
@@ -275,17 +289,5 @@ const loadCalendar = async (timeZone: string): Promise<FastmailSection['calendar
   return {
     ...readyMeta(),
     events
-  };
-};
-
-export const getFastmail = async (requestedTimeZone?: string): Promise<FastmailSection> => {
-  const timeZone = normalizeTimeZone(requestedTimeZone);
-  const calendar = await cached(`fastmail-calendar:${timeZone}`, 90_000, () => loadCalendar(timeZone)).catch((error) => ({
-      ...errorMeta(error, 'Fastmail calendar is unavailable.'),
-      events: []
-    }));
-
-  return {
-    calendar
   };
 };

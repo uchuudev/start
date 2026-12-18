@@ -1,9 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { getWanikani, mapWanikaniSummary } from '../wanikani';
-import { clearCache } from '../shared';
-
-afterEach(() => clearCache());
+import { loadCard } from '../../cards/__tests__/load-card';
+import { wanikaniCard } from '../../cards/wanikani';
+import { mapWanikaniSummary } from '../wanikani';
 
 const now = Date.parse('2026-12-18T12:00:00Z');
 const at = (hours: number): string => new Date(now + hours * 3_600_000).toISOString();
@@ -46,14 +45,11 @@ describe('mapWanikaniSummary', () => {
   });
 });
 
-describe('getWanikani', () => {
-  it('reports missing configuration without calling the API', async () => {
-    vi.stubEnv('WANIKANI_API_TOKEN', '');
-    const fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
-
-    expect((await getWanikani()).status).toBe('missing-config');
-    expect(fetchMock).not.toHaveBeenCalled();
+describe('wanikani card', () => {
+  it('is configured only with a token', () => {
+    expect(wanikaniCard.isConfigured({ WANIKANI_API_TOKEN: 'x' })).toBe(true);
+    expect(wanikaniCard.isConfigured({ WANIKANI_API_TOKEN: ' ' })).toBe(false);
+    expect(wanikaniCard.isConfigured({})).toBe(false);
   });
 
   it('sends the token and revision header', async () => {
@@ -61,7 +57,7 @@ describe('getWanikani', () => {
     const fetchMock = vi.fn(async (_url: string | URL, _init?: RequestInit) => Response.json(summary));
     vi.stubGlobal('fetch', fetchMock);
 
-    expect((await getWanikani()).status).toBe('ready');
+    expect((await loadCard('wanikani')).status).toBe('ready');
     const headers = fetchMock.mock.calls[0]?.[1]?.headers as Record<string, string>;
     expect(headers.Authorization).toBe('Bearer test-token');
     expect(headers['Wanikani-Revision']).toBe('20170710');
@@ -71,7 +67,7 @@ describe('getWanikani', () => {
     vi.stubEnv('WANIKANI_API_TOKEN', 'bad-token');
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{"error":"Unauthorized"}', { status: 401 })));
 
-    const section = await getWanikani();
+    const section = await loadCard('wanikani');
     expect(section.status).toBe('error');
     expect(section.message).toMatch(/WANIKANI_API_TOKEN/);
     expect(JSON.stringify(section)).not.toContain('bad-token');
