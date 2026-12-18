@@ -24,7 +24,7 @@ export type SettingsPanelProps = {
   cards: SettingsCardInfo[];
 };
 
-const sectionTitle = 'font-mono text-xs font-semibold uppercase text-muted-foreground';
+const sectionTitle = 'label flex items-center gap-2 after:h-px after:flex-1 after:bg-border';
 
 /**
  * The gear button and its settings popover: theme (this device), cards (order, visibility,
@@ -91,7 +91,7 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
         type="button"
         variant="outline"
         size="icon"
-        className="bg-card/95 panel-shadow"
+        className="aria-expanded:border-primary aria-expanded:text-primary"
         aria-label="Settings"
         aria-expanded={open}
         aria-controls={panelId}
@@ -100,7 +100,7 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
           setMessage(null);
         }}
       >
-        <Settings2 className="h-4 w-4" aria-hidden="true" />
+        <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
       </Button>
 
       {open ? (
@@ -108,10 +108,10 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
           id={panelId}
           role="dialog"
           aria-label="Settings"
-          className="absolute right-0 top-11 max-h-[calc(100dvh-5rem)] w-[min(22rem,calc(100vw-2rem))] space-y-4 overflow-y-auto rounded-lg border bg-card p-4 text-card-foreground panel-shadow"
+          className="absolute right-0 top-10 max-h-[calc(100dvh-4rem)] w-[min(23rem,calc(100vw-1.25rem))] space-y-4 overflow-y-auto overscroll-contain rounded-lg border border-input bg-popover p-3 text-popover-foreground shadow-xl shadow-black/20"
         >
           <section className="space-y-2">
-            <h2 className={sectionTitle}>Theme</h2>
+            <h2 className={sectionTitle}>Theme <span className="normal-case tracking-normal opacity-80">this device</span></h2>
             <ThemePicker value={theme} onChange={onThemeChange} />
           </section>
 
@@ -138,11 +138,11 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
                     onSave={(options) => update((current) => setCardOptions(current, item.id, options))}
                   />
                 ) : (
-                  <p className="text-xs text-muted-foreground">Loading options…</p>
+                  <p className="text-[11px] text-muted-foreground">Loading options…</p>
                 )
               }
             />
-            <p className="text-xs text-muted-foreground">Shared by every device that opens this page.</p>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">Order, visibility and options are shared by every device that opens this page.</p>
           </section>
 
           <section className="space-y-2">

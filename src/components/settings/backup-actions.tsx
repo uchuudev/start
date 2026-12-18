@@ -20,7 +20,7 @@ export const BackupActions = ({ disabled, onExport, onImport, onReset, message }
 
   return (
     <>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1.5">
         <Button type="button" variant="outline" size="sm" onClick={onExport}>
           <Download className="h-3.5 w-3.5" aria-hidden="true" />
           Export
@@ -48,7 +48,7 @@ export const BackupActions = ({ disabled, onExport, onImport, onReset, message }
           }}
         />
       </div>
-      <p className="text-xs text-muted-foreground" aria-live="polite">
+      <p className="text-[11px] leading-relaxed text-muted-foreground" aria-live="polite">
         {message}
       </p>
     </>

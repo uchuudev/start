@@ -16,7 +16,7 @@ export type ThemePickerProps = {
 
 /** System / light / dark, as a segmented radio group. */
 export const ThemePicker = ({ value, onChange }: ThemePickerProps): React.JSX.Element => (
-  <div className="grid grid-cols-3 gap-1 rounded-md border bg-muted/40 p-1" role="radiogroup" aria-label="Theme">
+  <div className="grid grid-cols-3 gap-0.5 rounded-md border bg-muted/50 p-0.5" role="radiogroup" aria-label="Theme">
     {themeOptions.map(({ value: option, label, icon: Icon }) => (
       <button
         key={option}
@@ -25,11 +25,11 @@ export const ThemePicker = ({ value, onChange }: ThemePickerProps): React.JSX.El
         aria-checked={value === option}
         onClick={() => onChange(option)}
         className={cn(
-          'flex items-center justify-center gap-1.5 rounded px-2 py-1.5 text-xs font-semibold transition-colors',
-          value === option ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+          'flex h-7 items-center justify-center gap-1.5 rounded-sm px-2 text-xs font-medium transition-colors',
+          value === option ? 'bg-card text-foreground shadow-sm ring-1 ring-input' : 'text-muted-foreground hover:text-foreground'
         )}
       >
-        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+        <Icon className={cn('h-3.5 w-3.5', value === option && 'text-primary')} aria-hidden="true" />
         {label}
       </button>
     ))}

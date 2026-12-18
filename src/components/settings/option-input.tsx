@@ -19,7 +19,7 @@ export type OptionInputProps = {
 };
 
 const inputClass =
-  'w-full rounded-md border bg-background px-2 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[invalid=true]:border-destructive disabled:opacity-60';
+  'readout w-full rounded-md border border-input bg-background px-2 py-1 text-xs leading-5 placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:outline-offset-0 aria-[invalid=true]:border-down disabled:opacity-60';
 
 /** Clock rows: label + time zone, with add and remove. */
 const ClockListInput = ({ id, field, draft, onChange, invalid, describedBy, disabled }: OptionInputProps & { draft: Clock[] }): React.JSX.Element => {
@@ -32,7 +32,7 @@ const ClockListInput = ({ id, field, draft, onChange, invalid, describedBy, disa
       {draft.map((clock, index) => (
         <div key={index} className="flex gap-1.5">
           <input
-            className={cn(inputClass, 'w-24 shrink-0')}
+            className={cn(inputClass, 'w-20 shrink-0')}
             value={clock.label}
             placeholder="Label"
             aria-label={`Clock ${index + 1} label`}
@@ -54,7 +54,7 @@ const ClockListInput = ({ id, field, draft, onChange, invalid, describedBy, disa
             type="button"
             variant="ghost"
             size="icon"
-            className="h-8 w-8 shrink-0"
+            className="h-7 w-7 shrink-0"
             aria-label={`Remove clock ${index + 1}`}
             disabled={disabled || draft.length <= 1}
             onClick={() => onChange(draft.filter((_, row) => row !== index))}

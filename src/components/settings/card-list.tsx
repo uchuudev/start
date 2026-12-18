@@ -40,6 +40,10 @@ type CardRowProps = {
   children?: React.ReactNode;
 };
 
+/** The visibility checkbox, drawn as a switch (still a native checkbox for keyboard and screen readers). */
+const switchClass =
+  "relative h-4 w-7 shrink-0 cursor-pointer appearance-none rounded-full bg-track transition-colors before:absolute before:left-0.5 before:top-0.5 before:h-3 before:w-3 before:rounded-full before:bg-card before:shadow-sm before:transition-transform before:content-[''] checked:bg-primary checked:before:translate-x-3 disabled:cursor-default disabled:opacity-50";
+
 /** One sortable row: drag handle, title, visibility switch and (if the card has options) an expander. */
 const CardRow = ({ item, disabled, expanded, onToggleExpanded, onVisibleChange, children }: CardRowProps): React.JSX.Element => {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: item.id, disabled });
@@ -49,29 +53,33 @@ const CardRow = ({ item, disabled, expanded, onToggleExpanded, onVisibleChange, 
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={cn('rounded bg-card', isDragging && 'relative z-10 shadow-md ring-1 ring-border')}
+      className={cn('border-t bg-popover first:border-t-0', isDragging && 'relative z-10 rounded-sm border-transparent shadow-lg ring-1 ring-primary/60')}
       data-card-setting={item.id}
     >
-      <div className="flex items-center gap-1 px-1 py-1 text-sm hover:bg-muted/50">
+      <div className="flex h-9 items-center gap-1 px-1 hover:bg-muted/60">
         <button
           ref={setActivatorNodeRef}
           type="button"
-          className="flex h-7 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-40 active:cursor-grabbing"
+          className="flex h-7 w-5 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground hover:text-foreground disabled:cursor-default disabled:opacity-40 active:cursor-grabbing"
           aria-label={`Reorder ${item.title}`}
           disabled={disabled}
           {...attributes}
           {...listeners}
         >
-          <GripVertical className="h-4 w-4" aria-hidden="true" />
+          <GripVertical className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
         <label className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-3">
-          <span className="min-w-0">
-            {item.title}
-            {!item.configured ? <span className="ml-2 text-xs text-muted-foreground">not configured (see .env.example)</span> : null}
+          <span className="flex min-w-0 items-baseline gap-2">
+            <span className={cn('truncate text-[13px] font-medium', !item.visible && 'text-muted-foreground')}>{item.title}</span>
+            {!item.configured ? (
+              <span className="readout truncate text-[11px] text-warn" title="Set this card's variables on the server (see .env.example)">
+                not configured (see .env.example)
+              </span>
+            ) : null}
           </span>
           <input
             type="checkbox"
-            className="h-4 w-4 shrink-0 accent-[var(--primary)]"
+            className={switchClass}
             checked={item.visible}
             disabled={disabled}
             onChange={(event) => onVisibleChange(event.target.checked)}
@@ -80,7 +88,7 @@ const CardRow = ({ item, disabled, expanded, onToggleExpanded, onVisibleChange, 
         {item.hasOptions ? (
           <button
             type="button"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground aria-expanded:text-primary"
             aria-label={`${item.title} options`}
             aria-expanded={expanded}
             aria-controls={optionsId}
@@ -93,7 +101,7 @@ const CardRow = ({ item, disabled, expanded, onToggleExpanded, onVisibleChange, 
         )}
       </div>
       {expanded ? (
-        <div id={optionsId} className="px-1 pb-2 pt-1">
+        <div id={optionsId} className="pb-2 pl-7 pr-1 pt-0.5">
           {children}
         </div>
       ) : null}
@@ -144,7 +152,7 @@ export const CardList = ({ items, disabled, onMove, onVisibleChange, renderOptio
       onDragCancel={() => onDraggingChange?.(false)}
     >
       <SortableContext items={items.map((item) => item.id)} strategy={verticalListSortingStrategy}>
-        <ul className="space-y-1" aria-label="Cards in display order">
+        <ul className="rounded-md border" aria-label="Cards in display order">
           {items.map((item) => (
             <CardRow
               key={item.id}
