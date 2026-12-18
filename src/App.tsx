@@ -46,14 +46,17 @@ export default function App(): React.JSX.Element {
   };
 
   return (
-    <main className="dashboard-grid min-h-screen">
-      <div className="fixed right-4 top-4 z-20 flex flex-wrap items-center justify-end gap-2 sm:right-6">
-        <div className="hidden rounded-md border bg-card/95 px-3 py-2 font-mono text-xs text-muted-foreground panel-shadow sm:block">
+    <main className="mx-auto min-h-screen max-w-[80rem] px-5 pb-16 sm:px-10 lg:px-14">
+      <div className="relative z-20 flex h-20 items-center justify-end gap-1">
+        <div className="mr-auto text-xs text-muted-foreground">
           {data.generatedAt ? `Updated ${formatDateTime(data.generatedAt)}` : 'Waiting for data'}
         </div>
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
+          size="icon"
+          aria-label="Refresh"
+          title="Refresh"
           onClick={() => {
             if (catalog.error) {
               void catalog.reload();
@@ -62,24 +65,23 @@ export default function App(): React.JSX.Element {
             void refresh();
           }}
           disabled={loading}
-          className="bg-card/95 panel-shadow"
+          className="text-muted-foreground hover:text-primary"
         >
           <RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} aria-hidden="true" />
-          Refresh
         </Button>
         <SettingsPanel theme={theme} onThemeChange={setTheme} controller={settings} cards={cards} />
       </div>
 
-      <div className="flex w-full flex-col gap-5 px-4 py-5 pt-20 sm:px-6 lg:px-8">
+      <div className="space-y-6">
         {shownError ? (
           <header>
             <p className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm">{shownError}</p>
           </header>
         ) : null}
 
-        <div className="dashboard-masonry">
+        <div className="dashboard">
           {shown.map((id) => (
-            <div key={id} className="contents" data-card={id}>
+            <div key={id} data-card={id}>
               <CardView id={id} data={data} options={clientOptions(id)} />
             </div>
           ))}

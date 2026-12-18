@@ -1,11 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import type { ClientCardProps } from '@/cards/types';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-
-/** "UK and Japan", "UK, Japan and US". */
-const listLabels = (labels: readonly string[]): string =>
-  labels.length > 1 ? `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}` : (labels[0] ?? '');
+import { Card } from '@/components/ui/card';
+import { Landscape } from './landscape';
 
 const timeFormatter = (timeZone: string): Intl.DateTimeFormat =>
   new Intl.DateTimeFormat('en-GB', {
@@ -43,24 +40,26 @@ export const DateTimePanel = ({ options: { clocks } }: ClientCardProps<'time'>):
   }, []);
 
   return (
-    <Card className="dashboard-tile">
-      <CardHeader className="pb-4">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <CardTitle>Time</CardTitle>
-            <CardDescription>{listLabels(clocks.map((clock) => clock.label))}</CardDescription>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-        {formatters.map((zone, index) => (
-          <div key={`${index}-${zone.timeZone}`} className="rounded-md border bg-background p-4">
-            <p className="font-mono text-xs font-semibold uppercase text-muted-foreground">{zone.label}</p>
-            <p className="mt-2 font-mono text-3xl font-bold tabular-nums">{zone.time.format(now)}</p>
-            <p className="mt-1 text-sm text-muted-foreground">{zone.date.format(now)}</p>
-          </div>
-        ))}
-      </CardContent>
+    <Card className="relative isolate overflow-hidden rounded-3xl bg-muted">
+      <Landscape />
+      <h2 className="sr-only">Time</h2>
+      <div className="relative grid grid-cols-2 gap-x-4 gap-y-8 px-5 pt-7 pb-28 sm:w-2/3 sm:p-9 lg:w-3/5 lg:p-12">
+        {formatters.map((zone, index) => {
+          const time = zone.time.format(now);
+          return (
+            <div key={`${index}-${zone.timeZone}`}>
+              <p className="text-sm font-semibold text-primary">{zone.label}</p>
+              <p className="my-2 text-[clamp(2rem,5.4vw,4.75rem)] leading-none font-light tracking-[-0.055em] max-sm:text-[9vw]">
+                {time.slice(0, 5)}
+                <span className="ml-[0.28em] text-[0.34em] tracking-normal text-muted-foreground">
+                  <span className="sr-only">:</span>{time.slice(6)}
+                </span>
+              </p>
+              <p className="text-xs text-muted-foreground lg:text-sm">{zone.date.format(now)}</p>
+            </div>
+          );
+        })}
+      </div>
     </Card>
   );
 };

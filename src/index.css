@@ -1,59 +1,47 @@
-@import url("https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: oklch(0.965 0.006 145);
-  --foreground: oklch(0.145 0.005 145);
-  --card: oklch(0.995 0.002 145);
-  --card-foreground: oklch(0.145 0.005 145);
-  --popover: oklch(0.995 0.002 145);
-  --popover-foreground: oklch(0.145 0.005 145);
-  --primary: oklch(0.47 0.145 155);
-  --primary-foreground: oklch(0.985 0.004 145);
-  --secondary: oklch(0.90 0.018 95);
-  --secondary-foreground: oklch(0.18 0.015 145);
-  --muted: oklch(0.925 0.006 145);
-  --muted-foreground: oklch(0.43 0.012 145);
-  --accent: oklch(0.69 0.17 38);
-  --accent-foreground: oklch(0.145 0.005 145);
-  --destructive: oklch(0.58 0.19 24);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.82 0.009 145);
-  --input: oklch(0.87 0.006 145);
-  --ring: oklch(0.47 0.145 155);
-  --chart-1: oklch(0.47 0.145 155);
-  --chart-2: oklch(0.58 0.17 255);
-  --chart-3: oklch(0.62 0.18 24);
-  --chart-4: oklch(0.69 0.17 78);
-  --chart-5: oklch(0.52 0.12 315);
-  --radius: 0.5rem;
-  --font-sans: "Archivo", "Aptos", sans-serif;
-  --font-mono: "IBM Plex Mono", "Cascadia Code", monospace;
+  --background: #fafbfd;
+  --foreground: #192d46;
+  --card: #fff;
+  --muted: #e5edf6;
+  --muted-foreground: #586b81;
+  --primary: #31669f;
+  --primary-foreground: #fff;
+  --border: #dce4ed;
+  --destructive: #ac3f48;
+  --radius: 0.875rem;
+  --font-sans: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: var(--font-sans);
 }
 
 .dark {
-  --background: oklch(0.145 0.006 145);
-  --foreground: oklch(0.94 0.006 145);
-  --card: oklch(0.19 0.009 145);
-  --card-foreground: oklch(0.94 0.006 145);
-  --popover: oklch(0.18 0.009 145);
-  --popover-foreground: oklch(0.94 0.006 145);
-  --primary: oklch(0.68 0.16 155);
-  --primary-foreground: oklch(0.12 0.006 145);
-  --secondary: oklch(0.27 0.018 95);
-  --secondary-foreground: oklch(0.90 0.008 145);
-  --muted: oklch(0.25 0.006 145);
-  --muted-foreground: oklch(0.70 0.012 145);
-  --accent: oklch(0.75 0.17 78);
-  --accent-foreground: oklch(0.12 0.006 145);
-  --destructive: oklch(0.64 0.19 24);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.34 0.012 145);
-  --input: oklch(0.30 0.012 145);
-  --ring: oklch(0.68 0.16 155);
+  color-scheme: dark;
+  --background: #101923;
+  --foreground: #e2ebf6;
+  --card: #192635;
+  --muted: #26384b;
+  --muted-foreground: #a0b2c8;
+  --primary: #92bff2;
+  --primary-foreground: #102137;
+  --border: #2c3a4a;
+  --destructive: #ff999e;
+}
+
+:root, .dark {
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --accent: var(--primary);
+  --accent-foreground: var(--foreground);
+  --destructive-foreground: var(--background);
+  --input: var(--border);
+  --ring: var(--primary);
 }
 
 @theme inline {
@@ -76,11 +64,6 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -101,7 +84,7 @@
   body {
     @apply min-h-screen bg-background text-foreground antialiased;
     font-family: var(--font-sans);
-    letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
   }
 
   a {
@@ -109,34 +92,44 @@
   }
 }
 
-@layer utilities {
-  .dashboard-grid {
-    background-image:
-      linear-gradient(to right, oklch(0.78 0.01 145 / 0.35) 1px, transparent 1px),
-      linear-gradient(to bottom, oklch(0.78 0.01 145 / 0.35) 1px, transparent 1px);
-    background-size: 44px 44px;
+
+@layer base {
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+  button:enabled { cursor: pointer; }
+}
+
+.dashboard {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(2rem, 4vw, 3.5rem) clamp(2rem, 5vw, 5rem);
+}
+
+[data-card] {
+  flex: 1 1 16.5rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-card="time"] { flex-basis: 100%; }
+
+.panel-shadow { box-shadow: 0 16px 64px #081b3826, 0 3px 12px #081b380d; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (forced-colors: none) {
+  .visibility-switch {
+    @apply h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-muted-foreground p-0.5 transition-colors checked:bg-primary disabled:cursor-default disabled:opacity-50;
   }
 
-  .dark .dashboard-grid {
-    background-image:
-      linear-gradient(to right, oklch(0.32 0.01 145 / 0.35) 1px, transparent 1px),
-      linear-gradient(to bottom, oklch(0.32 0.01 145 / 0.35) 1px, transparent 1px);
+  .visibility-switch::before {
+    content: '';
+    @apply block size-4 rounded-full bg-card transition-transform;
   }
 
-  .panel-shadow {
-    box-shadow: 0 24px 60px -34px oklch(0.16 0.02 145 / 0.42);
-  }
-
-  .dashboard-masonry {
-    column-gap: 1rem;
-    column-width: 26rem;
-  }
-
-  .dashboard-tile {
-    break-inside: avoid;
-    display: inline-block;
-    margin-bottom: 1rem;
-    vertical-align: top;
-    width: 100%;
-  }
+  .visibility-switch:checked::before { transform: translateX(1rem); }
 }

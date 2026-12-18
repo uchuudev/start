@@ -1,5 +1,5 @@
 import { PanelMessage } from '@/components/dashboard/panel-message';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { formatRelative } from '@/lib/format';
 import type { CardProps } from '@/cards/types';
@@ -10,19 +10,20 @@ export const WanikaniPanel = ({ data: wanikani }: WanikaniPanelProps): React.JSX
   const maxUpcoming = Math.max(...(wanikani?.upcomingReviews.map((item) => item.count) ?? [0]), 1);
 
   return (
-    <Card className="dashboard-tile">
-      <CardHeader>
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <CardTitle>WaniKani</CardTitle>
-            <CardDescription>Reviews due now and next waves</CardDescription>
-          </div>
-        </div>
+    <Card>
+      <CardHeader className="flex flex-wrap items-baseline justify-between gap-2">
+        <CardTitle>WaniKani</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="rounded-md border bg-background p-4">
-          <p className="font-mono text-xs font-semibold uppercase text-muted-foreground">Reviews</p>
-          <p className="mt-2 text-5xl font-extrabold">{wanikani?.reviewsAvailable ?? 0}</p>
+        <div className="flex gap-10">
+          <div>
+            <p className="text-3xl text-primary">{wanikani?.reviewsAvailable ?? '—'}</p>
+            <p className="text-sm text-muted-foreground">Reviews</p>
+          </div>
+          <div>
+            <p className="text-3xl">{wanikani?.lessonsAvailable ?? '—'}</p>
+            <p className="text-sm text-muted-foreground">Lessons</p>
+          </div>
         </div>
 
         {wanikani?.upcomingReviews.length ? (
@@ -30,15 +31,15 @@ export const WanikaniPanel = ({ data: wanikani }: WanikaniPanelProps): React.JSX
             {wanikani.upcomingReviews.map((bucket) => (
               <div key={bucket.availableAt}>
                 <div className="mb-1 flex items-center justify-between gap-3 text-xs">
-                  <span className="font-mono text-muted-foreground">{formatRelative(bucket.availableAt)}</span>
-                  <span className="font-mono font-semibold">{bucket.count}</span>
+                  <span className="text-muted-foreground">{formatRelative(bucket.availableAt)}</span>
+                  <span className="font-semibold">{bucket.count}</span>
                 </div>
                 <Progress value={(bucket.count / maxUpcoming) * 100} />
               </div>
             ))}
           </div>
         ) : (
-          <PanelMessage message={wanikani?.message} />
+          <PanelMessage message={wanikani?.message ?? (wanikani ? 'No upcoming reviews.' : 'Loading reviews…')} />
         )}
       </CardContent>
     </Card>
