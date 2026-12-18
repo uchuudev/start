@@ -3,17 +3,18 @@ import { cva, type VariantProps } from 'class-variance-authority';
 
 import { cn } from '@/lib/utils';
 
+/** A status word with a dot in front. No pill: the colour of the dot and the word carry the state. */
 const badgeVariants = cva(
-  'inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold uppercase leading-5',
+  'numeric inline-flex items-center gap-1.5 whitespace-nowrap text-[0.8125rem] leading-5 before:h-1.5 before:w-1.5 before:shrink-0 before:rounded-full before:bg-current before:content-[""]',
   {
     variants: {
       variant: {
-        default: 'border-transparent bg-primary text-primary-foreground',
-        secondary: 'border-transparent bg-secondary text-secondary-foreground',
-        destructive: 'border-transparent bg-destructive text-destructive-foreground',
-        outline: 'text-foreground',
-        ok: 'border-primary/20 bg-primary/10 text-primary',
-        warn: 'border-accent/40 bg-accent/20 text-foreground'
+        default: 'text-primary',
+        secondary: 'text-muted-foreground before:hidden',
+        destructive: 'font-medium text-destructive',
+        outline: 'text-muted-foreground before:bg-transparent before:ring-1 before:ring-inset before:ring-current',
+        ok: 'text-muted-foreground before:bg-faint',
+        warn: 'font-medium text-warning'
       }
     },
     defaultVariants: {
