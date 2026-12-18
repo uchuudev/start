@@ -1,59 +1,77 @@
-@import url("https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap");
+@import "@fontsource-variable/jetbrains-mono/wght.css";
 @import "tailwindcss";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Control room theme. Surfaces are cool, nearly neutral ink; the only strong colours are the
+ * signal colour (--primary: focus, links, live values) and the four status colours (--ok, --warn,
+ * --down, --idle), so colour always means something.
+ */
 :root {
-  --background: oklch(0.965 0.006 145);
-  --foreground: oklch(0.145 0.005 145);
-  --card: oklch(0.995 0.002 145);
-  --card-foreground: oklch(0.145 0.005 145);
-  --popover: oklch(0.995 0.002 145);
-  --popover-foreground: oklch(0.145 0.005 145);
-  --primary: oklch(0.47 0.145 155);
-  --primary-foreground: oklch(0.985 0.004 145);
-  --secondary: oklch(0.90 0.018 95);
-  --secondary-foreground: oklch(0.18 0.015 145);
-  --muted: oklch(0.925 0.006 145);
-  --muted-foreground: oklch(0.43 0.012 145);
-  --accent: oklch(0.69 0.17 38);
-  --accent-foreground: oklch(0.145 0.005 145);
-  --destructive: oklch(0.58 0.19 24);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.82 0.009 145);
-  --input: oklch(0.87 0.006 145);
-  --ring: oklch(0.47 0.145 155);
-  --chart-1: oklch(0.47 0.145 155);
-  --chart-2: oklch(0.58 0.17 255);
-  --chart-3: oklch(0.62 0.18 24);
-  --chart-4: oklch(0.69 0.17 78);
-  --chart-5: oklch(0.52 0.12 315);
-  --radius: 0.5rem;
-  --font-sans: "Archivo", "Aptos", sans-serif;
-  --font-mono: "IBM Plex Mono", "Cascadia Code", monospace;
+  --background: oklch(0.955 0.005 250);
+  --foreground: oklch(0.23 0.02 255);
+  --card: oklch(0.992 0.002 250);
+  --card-foreground: oklch(0.23 0.02 255);
+  --popover: oklch(0.992 0.002 250);
+  --popover-foreground: oklch(0.23 0.02 255);
+  --primary: oklch(0.48 0.1 225);
+  --primary-foreground: oklch(0.99 0.004 225);
+  --secondary: oklch(0.925 0.008 250);
+  --secondary-foreground: oklch(0.28 0.02 255);
+  --muted: oklch(0.925 0.007 250);
+  --muted-foreground: oklch(0.45 0.02 255);
+  --accent: oklch(0.925 0.007 250);
+  --accent-foreground: oklch(0.23 0.02 255);
+  --destructive: oklch(0.52 0.19 27);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(0.86 0.008 250);
+  --input: oklch(0.8 0.01 250);
+  --ring: oklch(0.48 0.1 225);
+  --ok: oklch(0.47 0.13 152);
+  --warn: oklch(0.5 0.115 68);
+  --down: oklch(0.52 0.19 27);
+  --idle: oklch(0.52 0.015 255);
+  /* Meter track and the night part of the day bar. */
+  --track: oklch(0.88 0.008 250);
+  --chart-1: var(--primary);
+  --chart-2: var(--ok);
+  --chart-3: var(--down);
+  --chart-4: var(--warn);
+  --chart-5: var(--idle);
+  --radius: 0.375rem;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Helvetica Neue", "Noto Sans", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+  --panel-shadow: 0 1px 2px oklch(0.3 0.02 255 / 0.06);
 }
 
 .dark {
-  --background: oklch(0.145 0.006 145);
-  --foreground: oklch(0.94 0.006 145);
-  --card: oklch(0.19 0.009 145);
-  --card-foreground: oklch(0.94 0.006 145);
-  --popover: oklch(0.18 0.009 145);
-  --popover-foreground: oklch(0.94 0.006 145);
-  --primary: oklch(0.68 0.16 155);
-  --primary-foreground: oklch(0.12 0.006 145);
-  --secondary: oklch(0.27 0.018 95);
-  --secondary-foreground: oklch(0.90 0.008 145);
-  --muted: oklch(0.25 0.006 145);
-  --muted-foreground: oklch(0.70 0.012 145);
-  --accent: oklch(0.75 0.17 78);
-  --accent-foreground: oklch(0.12 0.006 145);
-  --destructive: oklch(0.64 0.19 24);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.34 0.012 145);
-  --input: oklch(0.30 0.012 145);
-  --ring: oklch(0.68 0.16 155);
+  --background: oklch(0.155 0.012 255);
+  --foreground: oklch(0.93 0.008 250);
+  --card: oklch(0.195 0.014 255);
+  --card-foreground: oklch(0.93 0.008 250);
+  --popover: oklch(0.215 0.015 255);
+  --popover-foreground: oklch(0.93 0.008 250);
+  --primary: oklch(0.82 0.105 205);
+  --primary-foreground: oklch(0.17 0.02 225);
+  --secondary: oklch(0.25 0.015 255);
+  --secondary-foreground: oklch(0.9 0.008 250);
+  --muted: oklch(0.245 0.015 255);
+  --muted-foreground: oklch(0.71 0.018 250);
+  --accent: oklch(0.245 0.015 255);
+  --accent-foreground: oklch(0.93 0.008 250);
+  --destructive: oklch(0.72 0.17 25);
+  --destructive-foreground: oklch(0.17 0.02 25);
+  --border: oklch(0.285 0.015 255);
+  --input: oklch(0.36 0.016 255);
+  --ring: oklch(0.82 0.105 205);
+  --ok: oklch(0.8 0.15 152);
+  --warn: oklch(0.83 0.14 82);
+  --down: oklch(0.72 0.17 25);
+  --idle: oklch(0.66 0.015 250);
+  --track: oklch(0.29 0.015 255);
+  --panel-shadow: none;
 }
 
 @theme inline {
@@ -76,6 +94,11 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-down: var(--down);
+  --color-idle: var(--idle);
+  --color-track: var(--track);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -91,52 +114,136 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
 
   html {
     color-scheme: light;
+    background: var(--background);
   }
 
   body {
     @apply min-h-screen bg-background text-foreground antialiased;
     font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    line-height: 1.45;
     letter-spacing: 0;
   }
 
   a {
     @apply underline-offset-4;
   }
+
+  /* One focus style everywhere: a 2px signal-colour outline that never hides behind a neighbour. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 30%, transparent);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 }
 
-@layer utilities {
-  .dashboard-grid {
-    background-image:
-      linear-gradient(to right, oklch(0.78 0.01 145 / 0.35) 1px, transparent 1px),
-      linear-gradient(to bottom, oklch(0.78 0.01 145 / 0.35) 1px, transparent 1px);
-    background-size: 44px 44px;
+@layer components {
+  /*
+   * The deck: tiles wrap like text and every row stretches to the full width, so any order and any
+   * set of hidden cards still tiles without holes. A tile's basis is the narrowest width at which
+   * its content reads well; wide content (the Coolify list) takes a bigger share of spare room.
+   */
+  .deck {
+    align-items: stretch;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.625rem;
   }
 
-  .dark .dashboard-grid {
-    background-image:
-      linear-gradient(to right, oklch(0.32 0.01 145 / 0.35) 1px, transparent 1px),
-      linear-gradient(to bottom, oklch(0.32 0.01 145 / 0.35) 1px, transparent 1px);
+  .deck > [data-card] {
+    display: flex;
+    flex: var(--tile-grow, 1) 1 var(--tile-basis, 20rem);
+    min-width: 0;
   }
 
-  .panel-shadow {
-    box-shadow: 0 24px 60px -34px oklch(0.16 0.02 145 / 0.42);
+  .deck > [data-card='time'] {
+    --tile-basis: 19rem;
   }
 
-  .dashboard-masonry {
-    column-gap: 1rem;
-    column-width: 26rem;
+  .deck > [data-card='calendar'] {
+    --tile-basis: 23rem;
+    --tile-grow: 2;
   }
 
-  .dashboard-tile {
-    break-inside: avoid;
+  .deck > [data-card='currency'] {
+    --tile-basis: 15rem;
+  }
+
+  .deck > [data-card='wanikani'] {
+    --tile-basis: 17rem;
+  }
+
+  .deck > [data-card='server'] {
+    --tile-basis: 21rem;
+  }
+
+  .deck > [data-card='coolify'] {
+    --tile-basis: 30rem;
+    --tile-grow: 4;
+  }
+
+  /* Small-caps mono label: card titles, field names, column heads. */
+  .label {
+    color: var(--muted-foreground);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    line-height: 1rem;
+    text-transform: uppercase;
+  }
+
+  /* Numbers and statuses. */
+  .readout {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+
+  /* Status lamp: a small square, coloured by a text colour utility (text-ok, text-down, …). */
+  .lamp {
+    background: currentColor;
+    border-radius: 1.5px;
     display: inline-block;
-    margin-bottom: 1rem;
-    vertical-align: top;
-    width: 100%;
+    flex: none;
+    height: 0.5rem;
+    width: 0.5rem;
+  }
+
+  .dark .lamp {
+    box-shadow: 0 0 6px color-mix(in oklab, currentColor 55%, transparent);
+  }
+
+  /* Segmented meter: track and fill share one mask, so the fill always ends on a segment gap. */
+  .meter {
+    background: var(--track);
+    height: 0.4375rem;
+    mask-image: repeating-linear-gradient(to right, #000 0 4px, transparent 4px 6px);
+    overflow: hidden;
+  }
+
+  .meter > div {
+    background: currentColor;
+    height: 100%;
+    transition: width 300ms ease-out;
   }
 }
