@@ -26,7 +26,7 @@ export const ThemePicker = ({ value, onChange }: ThemePickerProps): React.JSX.El
         onClick={() => onChange(option)}
         className={cn(
           'flex items-center justify-center gap-1.5 rounded px-2 py-1.5 text-xs font-semibold transition-colors',
-          value === option ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+          value === option ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
         )}
       >
         <Icon className="h-3.5 w-3.5" aria-hidden="true" />

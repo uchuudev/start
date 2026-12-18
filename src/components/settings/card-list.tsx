@@ -144,7 +144,7 @@ export const CardList = ({ items, disabled, onMove, onVisibleChange, renderOptio
       onDragCancel={() => onDraggingChange?.(false)}
     >
       <SortableContext items={items.map((item) => item.id)} strategy={verticalListSortingStrategy}>
-        <ul className="space-y-1" aria-label="Cards in display order">
+        <ul className="divide-y rounded-md border" aria-label="Cards in display order">
           {items.map((item) => (
             <CardRow
               key={item.id}

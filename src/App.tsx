@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { Activity, RefreshCw } from 'lucide-react';
 
 import { CardView, cardComponents, isDataCard } from '@/cards/registry';
 import { settingsCardInfos } from '@/components/settings/card-list-items';
@@ -46,9 +46,12 @@ export default function App(): React.JSX.Element {
   };
 
   return (
-    <main className="dashboard-grid min-h-screen">
-      <div className="fixed right-4 top-4 z-20 flex flex-wrap items-center justify-end gap-2 sm:right-6">
-        <div className="hidden rounded-md border bg-card/95 px-3 py-2 font-mono text-xs text-muted-foreground panel-shadow sm:block">
+    <main className="mx-auto min-h-screen max-w-[1440px] px-3 sm:px-6 lg:px-8">
+      <div className="relative z-20 flex items-center gap-2 border-b py-4">
+        <h1 className="mr-auto flex items-center gap-2.5 text-xl font-bold tracking-tight">
+          <Activity className="size-7 text-primary" aria-hidden="true" /> Start
+        </h1>
+        <div className="mr-2 hidden font-mono text-xs text-muted-foreground sm:block">
           {data.generatedAt ? `Updated ${formatDateTime(data.generatedAt)}` : 'Waiting for data'}
         </div>
         <Button
@@ -62,7 +65,7 @@ export default function App(): React.JSX.Element {
             void refresh();
           }}
           disabled={loading}
-          className="bg-card/95 panel-shadow"
+          className="bg-card text-xs"
         >
           <RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} aria-hidden="true" />
           Refresh
@@ -70,14 +73,14 @@ export default function App(): React.JSX.Element {
         <SettingsPanel theme={theme} onThemeChange={setTheme} controller={settings} cards={cards} />
       </div>
 
-      <div className="flex w-full flex-col gap-5 px-4 py-5 pt-20 sm:px-6 lg:px-8">
+      <div className="flex flex-col gap-3 py-4">
         {shownError ? (
           <header>
             <p className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm">{shownError}</p>
           </header>
         ) : null}
 
-        <div className="dashboard-masonry">
+        <div className="grid grid-cols-1 gap-3 min-[730px]:grid-cols-2 min-[1100px]:grid-cols-3">
           {shown.map((id) => (
             <div key={id} className="contents" data-card={id}>
               <CardView id={id} data={data} options={clientOptions(id)} />
