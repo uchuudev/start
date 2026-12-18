@@ -9,9 +9,9 @@
 - Relation to #27: #26 covers Coolify/Nixpacks self-hosting and part of #2 (server-side fetch + timeouts); not #11 (old localStorage settings); #4 unverified on mobile; lacks tests/CI that #27 wants.
 - RECOMMENDATION: fresh branch off main containing #26's commits (no rebase/merge needed since main = merge-base); leaves #26 closable after. Steps: bun audit fix + bump within 7.x; Blacksmith CI (install, tsc, build, then Vitest for server/services, Fastmail tz first); decide TS7/vite 8; Dockerfile or keep Nixpacks; restore AGENTS.md for React; real-credential run; triage #2/#4/#11.
 
-## Status (waiting)
-- Summary + 8 planning questions were sent to Endministrator and passed to Thomas. He may answer in chat; plan #27 with him. DO NOT start building before the plan.
-- #27 comment NOT posted. gh in T3 threads on miina is Thomas's login (tomouchuu); the App-token script (~/.cache/app-token.sh) exists only on the Pi. Perlica is setting up a safe App-token route for miina threads; Endministrator will send the command. Until then NO thread posts to GitHub (comments, PR artifacts) under Thomas's login. Then relaunch a Sonnet thread (defaultBrief false) to post the comment, verifying the author is not tomouchuu. Comment text is in the thread mcp:bc6ad954 first message.
+## Status (waiting for Thomas)
+- Summary + 8 planning questions sent to Thomas via Endministrator and POSTED on #27 as uchuudev-endfield[bot] (https://github.com/uchuudev/start/issues/27#issuecomment-7852563830). Plan #27 with him when he answers. DO NOT start building before the plan.
+- Posting to GitHub from T3 threads on miina: `export GH_TOKEN=$(endfield-gh-token start)` (never echo; stop if it fails; never fall back to the stored gh login, which is Thomas's tomouchuu). Acts as uchuudev-endfield[bot]; verify the author after posting. Same for PR artifacts.
 - Temperature-sensor commit on hold until Thomas answers question 7.
 - WARNING: root checkout (/home/thomas/Projects/start, branch `dashboard`) has UNCOMMITTED work: server/services/system.ts (~130 lines: scans Linux thermal zones/hwmon, SYSTEM_TEMPERATURE_ROOT/PATH overrides), .env.example +5, README. Do not reset/clean.
 - #27 (size:large, planning) done when #26 merged/closed, old issues triaged, plan + first issues filed.
