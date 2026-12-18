@@ -1,11 +1,10 @@
+import { PanelMessage } from '@/components/dashboard/panel-message';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { CurrencySection } from '@/types/dashboard';
 
 type CurrencyPanelProps = {
   currency: CurrencySection | null;
 };
-
-const preferredRateOrder = ['JPY', 'USD', 'EUR'];
 
 const getRateDate = (message: string | undefined): string | null => {
   if (!message?.startsWith('Rates for ')) {
@@ -15,16 +14,8 @@ const getRateDate = (message: string | undefined): string | null => {
   return message.replace('Rates for ', '');
 };
 
-const orderedRates = (currency: CurrencySection | null): CurrencySection['rates'] =>
-  [...(currency?.rates ?? [])].sort((left, right) => {
-    const leftIndex = preferredRateOrder.indexOf(left.currency);
-    const rightIndex = preferredRateOrder.indexOf(right.currency);
-
-    return (leftIndex === -1 ? Number.MAX_SAFE_INTEGER : leftIndex) - (rightIndex === -1 ? Number.MAX_SAFE_INTEGER : rightIndex);
-  });
-
 export const CurrencyPanel = ({ currency }: CurrencyPanelProps): React.JSX.Element => {
-  const rates = orderedRates(currency);
+  const rates = currency?.rates ?? [];
 
   return (
     <Card className="dashboard-tile">
@@ -41,8 +32,10 @@ export const CurrencyPanel = ({ currency }: CurrencyPanelProps): React.JSX.Eleme
       <CardContent className="space-y-4">
         <div className="rounded-md border bg-background p-4">
           <p className="font-mono text-xs font-semibold uppercase text-muted-foreground">Base</p>
-          <p className="mt-1 text-3xl font-extrabold">{currency?.base.amount ?? '£1.00'}</p>
+          <p className="mt-1 text-3xl font-extrabold">{currency?.base.amount ?? '…'}</p>
         </div>
+
+        {currency?.status === 'error' || (currency && !rates.length) ? <PanelMessage message={currency.message} /> : null}
 
         <div className="grid gap-2">
           {rates.map((rate) => (

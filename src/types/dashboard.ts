@@ -7,7 +7,7 @@ export type SectionMeta = {
 };
 
 export type CurrencyRate = {
-  currency: 'USD' | 'JPY' | 'EUR';
+  currency: string;
   symbol: string;
   amount: string;
   rate: number;
@@ -15,7 +15,7 @@ export type CurrencyRate = {
 
 export type CurrencySection = SectionMeta & {
   base: {
-    currency: 'GBP';
+    currency: string;
     symbol: string;
     amount: string;
   };
@@ -47,20 +47,25 @@ export type SystemSection = SectionMeta & {
   nodeVersion: string;
 };
 
+export type CoolifyAppState = 'up' | 'degraded' | 'down' | 'unknown';
+
 export type CoolifyApp = {
   id: string;
+  kind: 'application' | 'service';
   name: string;
+  /** Raw Coolify status word, e.g. "running" or "exited". */
   status: string;
+  /** Health suffix from Coolify, e.g. "healthy" or "unhealthy". */
+  health?: string;
+  state: CoolifyAppState;
   url?: string;
   branch?: string;
-  project?: string;
   updatedAt?: string;
   faviconUrl?: string;
 };
 
 export type CoolifySection = SectionMeta & {
   apps: CoolifyApp[];
-  sourceUrl?: string;
 };
 
 export type CalendarEvent = {

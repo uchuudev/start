@@ -1,13 +1,13 @@
 import type { WanikaniReviewBucket, WanikaniSection } from '../../src/types/dashboard';
 
-import { cached, ensureOk, errorMeta, getEnv, missingConfig, readyMeta, withTimeout } from './shared';
+import { cached, ensureOk, errorMeta, getEnv, missingConfig, readyMeta, ServiceError, withTimeout } from './shared';
 
 type SummaryBucket = {
   available_at: string;
   subject_ids: number[];
 };
 
-type WanikaniSummary = {
+export type WanikaniSummary = {
   data: {
     lessons: SummaryBucket[];
     next_reviews_at: string | null;
@@ -17,6 +17,28 @@ type WanikaniSummary = {
 
 const countSubjects = (buckets: SummaryBucket[]): number =>
   buckets.reduce((total, bucket) => total + bucket.subject_ids.length, 0);
+
+/** Maps the WaniKani `/v2/summary` payload: buckets already available count as due reviews. */
+export const mapWanikaniSummary = (summary: WanikaniSummary, now: number): WanikaniSection => {
+  const reviews = summary.data?.reviews ?? [];
+  const lessons = summary.data?.lessons ?? [];
+  const reviewsAvailable = countSubjects(reviews.filter((bucket) => new Date(bucket.available_at).getTime() <= now));
+  const upcomingReviews = reviews
+    .filter((bucket) => bucket.subject_ids.length > 0 && new Date(bucket.available_at).getTime() > now)
+    .slice(0, 6)
+    .map<WanikaniReviewBucket>((bucket) => ({
+      availableAt: bucket.available_at,
+      count: bucket.subject_ids.length
+    }));
+
+  return {
+    ...readyMeta(),
+    reviewsAvailable,
+    lessonsAvailable: countSubjects(lessons.filter((bucket) => new Date(bucket.available_at).getTime() <= now)),
+    nextReviewsAt: summary.data?.next_reviews_at ?? undefined,
+    upcomingReviews
+  };
+};
 
 const loadWanikani = async (): Promise<WanikaniSection> => {
   const token = getEnv('WANIKANI_API_TOKEN');
@@ -39,28 +61,12 @@ const loadWanikani = async (): Promise<WanikaniSection> => {
       }
     })
   );
+  if (response.status === 401 || response.status === 403) {
+    throw new ServiceError(`WaniKani rejected the API token (HTTP ${response.status}). Check WANIKANI_API_TOKEN.`);
+  }
   await ensureOk(response, 'WaniKani summary request');
 
-  const summary = (await response.json()) as WanikaniSummary;
-  const now = Date.now();
-  const reviewsAvailable = summary.data.reviews
-    .filter((bucket) => new Date(bucket.available_at).getTime() <= now)
-    .reduce((total, bucket) => total + bucket.subject_ids.length, 0);
-  const upcomingReviews = summary.data.reviews
-    .filter((bucket) => bucket.subject_ids.length > 0 && new Date(bucket.available_at).getTime() > now)
-    .slice(0, 6)
-    .map<WanikaniReviewBucket>((bucket) => ({
-      availableAt: bucket.available_at,
-      count: bucket.subject_ids.length
-    }));
-
-  return {
-    ...readyMeta(),
-    reviewsAvailable,
-    lessonsAvailable: countSubjects(summary.data.lessons),
-    nextReviewsAt: summary.data.next_reviews_at ?? undefined,
-    upcomingReviews
-  };
+  return mapWanikaniSummary((await response.json()) as WanikaniSummary, Date.now());
 };
 
 export const getWanikani = async (): Promise<WanikaniSection> => {

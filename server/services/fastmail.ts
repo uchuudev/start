@@ -3,7 +3,7 @@ import { XMLParser } from 'fast-xml-parser';
 
 import type { CalendarEvent, FastmailSection } from '../../src/types/dashboard';
 
-import { cached, ensureOk, errorMeta, getEnv, getEnvNumber, missingConfig, readyMeta, withTimeout } from './shared';
+import { cached, ensureOk, errorMeta, getEnv, getEnvNumber, missingConfig, readyMeta, ServiceError, withTimeout } from './shared';
 
 const getCalendarUrls = (): string[] => {
   const urls = getEnv('FASTMAIL_CALDAV_URLS') ?? getEnv('FASTMAIL_CALDAV_URL');
@@ -32,7 +32,7 @@ const isValidTimeZone = (timeZone: string | undefined): timeZone is string => {
   }
 };
 
-const normalizeTimeZone = (timeZone: string | undefined): string => (isValidTimeZone(timeZone) ? timeZone : getServerTimeZone());
+export const normalizeTimeZone = (timeZone: string | undefined): string => (isValidTimeZone(timeZone) ? timeZone : getServerTimeZone());
 
 const getTimeZoneOffsetMs = (timeZone: string, date: Date): number => {
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -52,7 +52,7 @@ const getTimeZoneOffsetMs = (timeZone: string, date: Date): number => {
   return zonedAsUtc - date.getTime();
 };
 
-const zonedTimeToDate = (time: ICAL.Time, timeZone: string): Date => {
+export const zonedTimeToDate = (time: ICAL.Time, timeZone: string): Date => {
   let utcTime = Date.UTC(time.year, time.month - 1, time.day, time.hour, time.minute, time.second);
   const offset = getTimeZoneOffsetMs(timeZone, new Date(utcTime));
   utcTime -= offset;
@@ -81,7 +81,7 @@ const getEventTime = (event: ICAL.Event, propertyName: 'dtstart' | 'dtend', fall
   return time.zone === ICAL.Timezone.localTimezone ? zonedTimeToDate(time, getPropertyTimeZone(event, propertyName, fallbackTimeZone)) : time.toJSDate();
 };
 
-const calendarReportBody = (start: Date, end: Date): string => {
+export const calendarReportBody = (start: Date, end: Date): string => {
   const format = (date: Date): string => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
 
   return `<?xml version="1.0" encoding="utf-8" ?>
@@ -131,7 +131,7 @@ const getEventEnd = (event: ICAL.Event, start: Date, timeZone: string): string |
   return end ? end.toISOString() : undefined;
 };
 
-const eventsFromIcs = (ics: string, rangeStart: Date, rangeEnd: Date, timeZone: string): CalendarEvent[] => {
+export const eventsFromIcs = (ics: string, rangeStart: Date, rangeEnd: Date, timeZone: string): CalendarEvent[] => {
   const component = new ICAL.Component(ICAL.parse(ics));
   const events = component.getAllSubcomponents('vevent');
   const output: CalendarEvent[] = [];
@@ -191,6 +191,28 @@ const eventsFromIcs = (ics: string, rangeStart: Date, rangeEnd: Date, timeZone: 
   return output;
 };
 
+/** Extracts events from a CalDAV `multistatus` REPORT response. Broken calendar objects are skipped. */
+export const parseCalendarMultistatus = (
+  xml: string,
+  rangeStart: Date,
+  rangeEnd: Date,
+  timeZone: string
+): CalendarEvent[] => {
+  const parser = new XMLParser({
+    ignoreAttributes: false,
+    textNodeName: '#text'
+  });
+  const parsed = parser.parse(xml) as unknown;
+
+  return findValuesByLocalName(parsed, 'calendar-data').flatMap((ics) => {
+    try {
+      return eventsFromIcs(ics, rangeStart, rangeEnd, timeZone);
+    } catch {
+      return [];
+    }
+  });
+};
+
 const fetchCalendarUrl = async (
   url: string,
   username: string,
@@ -213,22 +235,17 @@ const fetchCalendarUrl = async (
     }),
     12_000
   );
+  if (response.status === 401 || response.status === 403) {
+    throw new ServiceError(
+      `The calendar server rejected the login (HTTP ${response.status}). Check FASTMAIL_CALDAV_USERNAME and FASTMAIL_CALDAV_PASSWORD (use an app password).`
+    );
+  }
+  if (response.status === 404) {
+    throw new ServiceError('Calendar not found (HTTP 404). Check FASTMAIL_CALDAV_URL.');
+  }
   await ensureOk(response, 'Fastmail CalDAV request');
 
-  const xml = await response.text();
-  const parser = new XMLParser({
-    ignoreAttributes: false,
-    textNodeName: '#text'
-  });
-  const parsed = parser.parse(xml) as unknown;
-
-  return findValuesByLocalName(parsed, 'calendar-data').flatMap((ics) => {
-    try {
-      return eventsFromIcs(ics, start, end, timeZone);
-    } catch {
-      return [];
-    }
-  });
+  return parseCalendarMultistatus(await response.text(), start, end, timeZone);
 };
 
 const loadCalendar = async (timeZone: string): Promise<FastmailSection['calendar']> => {

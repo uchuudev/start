@@ -10,22 +10,37 @@ import type {
 } from '../src/types/dashboard';
 
 import { getCoolify } from './services/coolify';
-import { getCurrency } from './services/currency';
+import { baseCurrency, getCurrency } from './services/currency';
 import { getFastmail } from './services/fastmail';
 import { getSystem } from './services/system';
 import { getWanikani } from './services/wanikani';
 
-const sectionTimeout = async <T>(name: string, run: Promise<T>, fallback: T, timeoutMs = 8_000): Promise<T> => {
+/**
+ * Resolves with `run`, or with `fallback()` when `run` rejects or takes longer than `timeoutMs`.
+ * A slow or broken upstream must never take the whole dashboard down.
+ */
+export const sectionTimeout = async <T>(
+  name: string,
+  run: () => Promise<T>,
+  fallback: (reason: 'timeout' | 'error') => T,
+  timeoutMs = 8_000
+): Promise<T> => {
   let timeout: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<never>((_, reject) => {
-    timeout = setTimeout(() => reject(new Error(`${name} timed out after ${timeoutMs}ms`)), timeoutMs);
+  const deadline = new Promise<'timeout'>((resolve) => {
+    timeout = setTimeout(() => resolve('timeout'), timeoutMs);
   });
 
   try {
-    return await Promise.race([run, deadline]);
+    const result = await Promise.race([run(), deadline]);
+    if (result === 'timeout') {
+      console.error(`${name} timed out after ${timeoutMs}ms`);
+      return fallback('timeout');
+    }
+
+    return result;
   } catch (error) {
-    console.error(error);
-    return fallback;
+    console.error(`${name} failed`, error);
+    return fallback('error');
   } finally {
     if (timeout) {
       clearTimeout(timeout);
@@ -33,25 +48,24 @@ const sectionTimeout = async <T>(name: string, run: Promise<T>, fallback: T, tim
   }
 };
 
-const unavailableCurrency = (): CurrencySection => ({
+const failureMessage = (label: string, reason: 'timeout' | 'error'): string =>
+  reason === 'timeout' ? `${label} timed out.` : `${label} failed to load.`;
+
+const unavailableCurrency = (reason: 'timeout' | 'error'): CurrencySection => ({
   status: 'error',
-  message: 'Currency rates timed out.',
+  message: failureMessage('Currency rates', reason),
   updatedAt: new Date().toISOString(),
-  base: {
-    currency: 'GBP',
-    symbol: '£',
-    amount: '£1.00'
-  },
+  base: baseCurrency(),
   rates: []
 });
 
-const unavailableSystem = (): SystemSection => {
+const unavailableSystem = (reason: 'timeout' | 'error'): SystemSection => {
   const totalMemory = os.totalmem();
   const freeMemory = os.freemem();
 
   return {
     status: 'error',
-    message: 'System metrics timed out.',
+    message: failureMessage('System metrics', reason),
     updatedAt: new Date().toISOString(),
     hostname: os.hostname(),
     platform: os.platform(),
@@ -70,38 +84,66 @@ const unavailableSystem = (): SystemSection => {
   };
 };
 
-const unavailableCoolify = (): CoolifySection => ({
+const unavailableCoolify = (reason: 'timeout' | 'error'): CoolifySection => ({
   status: 'error',
-  message: 'Coolify applications timed out.',
+  message: failureMessage('Coolify applications', reason),
   updatedAt: new Date().toISOString(),
   apps: []
 });
 
-const unavailableFastmail = (): FastmailSection => ({
+const unavailableFastmail = (reason: 'timeout' | 'error'): FastmailSection => ({
   calendar: {
     status: 'error',
-    message: 'Fastmail calendar timed out.',
+    message: failureMessage('Calendar', reason),
     updatedAt: new Date().toISOString(),
     events: []
   }
 });
 
-const unavailableWanikani = (): WanikaniSection => ({
+const unavailableWanikani = (reason: 'timeout' | 'error'): WanikaniSection => ({
   status: 'error',
-  message: 'WaniKani summary timed out.',
+  message: failureMessage('WaniKani summary', reason),
   updatedAt: new Date().toISOString(),
   reviewsAvailable: 0,
   lessonsAvailable: 0,
   upcomingReviews: []
 });
 
+type SectionPayloads = Omit<DashboardPayload, 'generatedAt'>;
+export type SectionName = keyof SectionPayloads;
+
+type SectionDefinition<T> = {
+  label: string;
+  load: (timeZone?: string) => Promise<T>;
+  fallback: (reason: 'timeout' | 'error') => T;
+  timeoutMs: number;
+};
+
+const sections: { [K in SectionName]: SectionDefinition<SectionPayloads[K]> } = {
+  currency: { label: 'Currency', load: getCurrency, fallback: unavailableCurrency, timeoutMs: 8_000 },
+  system: { label: 'System', load: getSystem, fallback: unavailableSystem, timeoutMs: 8_000 },
+  coolify: { label: 'Coolify', load: getCoolify, fallback: unavailableCoolify, timeoutMs: 8_000 },
+  // CalDAV REPORTs can be slow; the request itself times out after 12s.
+  fastmail: { label: 'Fastmail', load: getFastmail, fallback: unavailableFastmail, timeoutMs: 15_000 },
+  wanikani: { label: 'WaniKani', load: getWanikani, fallback: unavailableWanikani, timeoutMs: 8_000 }
+};
+
+export const sectionNames = Object.keys(sections) as SectionName[];
+
+const isSectionName = (value: string): value is SectionName => Object.hasOwn(sections, value);
+
+const loadSection = <K extends SectionName>(name: K, timeZone?: string): Promise<SectionPayloads[K]> => {
+  const definition = sections[name] as SectionDefinition<SectionPayloads[K]>;
+  return sectionTimeout(definition.label, () => definition.load(timeZone), definition.fallback, definition.timeoutMs);
+};
+
 export const getDashboard = async (timeZone?: string): Promise<DashboardPayload> => {
   const [currency, system, coolify, fastmail, wanikani] = await Promise.all([
-    sectionTimeout('Currency', getCurrency(), unavailableCurrency()),
-    sectionTimeout('System', getSystem(), unavailableSystem()),
-    sectionTimeout('Coolify', getCoolify(), unavailableCoolify()),
-    sectionTimeout('Fastmail', getFastmail(timeZone), unavailableFastmail()),
-    sectionTimeout('WaniKani', getWanikani(), unavailableWanikani())
+    loadSection('currency', timeZone),
+    loadSection('system', timeZone),
+    loadSection('coolify', timeZone),
+    loadSection('fastmail', timeZone),
+    loadSection('wanikani', timeZone)
   ]);
 
   return {
@@ -114,19 +156,5 @@ export const getDashboard = async (timeZone?: string): Promise<DashboardPayload>
   };
 };
 
-export const getDashboardSection = async (section: string, timeZone?: string): Promise<unknown> => {
-  switch (section) {
-    case 'currency':
-      return getCurrency();
-    case 'system':
-      return getSystem();
-    case 'coolify':
-      return getCoolify();
-    case 'fastmail':
-      return getFastmail(timeZone);
-    case 'wanikani':
-      return getWanikani();
-    default:
-      return undefined;
-  }
-};
+export const getDashboardSection = async (section: string, timeZone?: string): Promise<unknown> =>
+  isSectionName(section) ? loadSection(section, timeZone) : undefined;

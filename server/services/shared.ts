@@ -5,11 +5,35 @@ export const missingConfig = (message: string): SectionMeta => ({
   message
 });
 
-export const errorMeta = (error: unknown, fallback: string): SectionMeta => ({
-  status: 'error',
-  message: process.env.DASHBOARD_DEBUG_ERRORS === 'true' && error instanceof Error && error.message ? error.message : fallback,
-  updatedAt: new Date().toISOString()
-});
+/**
+ * An error whose message is safe to show in the browser: it must never contain tokens,
+ * passwords, upstream URLs or response bodies.
+ */
+export class ServiceError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = 'ServiceError';
+  }
+}
+
+export const errorMeta = (error: unknown, fallback: string): SectionMeta => {
+  let message = fallback;
+  if (error instanceof ServiceError) {
+    message = error.message;
+  } else if (process.env.DASHBOARD_DEBUG_ERRORS === 'true' && error instanceof Error && error.message) {
+    message = error.message;
+  }
+
+  if (!(error instanceof ServiceError)) {
+    console.error(error);
+  }
+
+  return {
+    status: 'error',
+    message,
+    updatedAt: new Date().toISOString()
+  };
+};
 
 export const readyMeta = (): SectionMeta => ({
   status: 'ready',
@@ -59,6 +83,10 @@ type CacheEntry<T> = {
 };
 
 const cache = new Map<string, CacheEntry<unknown>>();
+
+export const clearCache = (): void => {
+  cache.clear();
+};
 
 export const cached = async <T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<T> => {
   const cachedValue = cache.get(key);

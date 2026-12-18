@@ -1,10 +1,22 @@
-import type { CoolifyApp, CoolifySection } from '../../src/types/dashboard';
+import type { CoolifyApp, CoolifyAppState, CoolifySection } from '../../src/types/dashboard';
 
-import { cached, ensureOk, errorMeta, getEnv, getEnvNumber, missingConfig, readyMeta, withTimeout } from './shared';
+import { cached, errorMeta, getEnv, getEnvNumber, missingConfig, readyMeta, ServiceError, withTimeout } from './shared';
 
-const normalizeBaseUrl = (raw: string): string => {
-  const trimmed = raw.replace(/\/+$/, '');
-  return trimmed.endsWith('/api/v1') ? trimmed : `${trimmed}/api/v1`;
+type CoolifyConfig = {
+  baseUrl: string;
+  token: string;
+  tag?: string;
+  timeoutMs: number;
+  includeServices: boolean;
+};
+
+export const normalizeBaseUrl = (raw: string): string => {
+  const trimmed = raw.trim().replace(/\/+$/, '');
+  if (/\/api\/v1$/.test(trimmed)) {
+    return trimmed;
+  }
+
+  return /\/api$/.test(trimmed) ? `${trimmed}/v1` : `${trimmed}/api/v1`;
 };
 
 const firstUrl = (value: unknown): string | undefined => {
@@ -12,10 +24,38 @@ const firstUrl = (value: unknown): string | undefined => {
     return undefined;
   }
 
-  return value
+  const candidate = value
     .split(/[\s,]+/)
     .map((item) => item.trim())
     .find(Boolean);
+  if (!candidate) {
+    return undefined;
+  }
+
+  try {
+    const url = new URL(candidate);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+// Coolify reports statuses such as "running:healthy", "running:unknown", "exited:unhealthy",
+// "restarting", "degraded:unhealthy" or plain "exited".
+export const parseCoolifyStatus = (raw: unknown): { status: string; health?: string; state: CoolifyAppState } => {
+  const value = typeof raw === 'string' && raw.trim() ? raw.trim().toLowerCase() : 'unknown';
+  const [status = 'unknown', health] = value.split(/[:(]/).map((part) => part.replace(/\)$/, '').trim());
+
+  let state: CoolifyAppState = 'unknown';
+  if (/^(running|healthy)$/.test(status)) {
+    state = health === 'unhealthy' ? 'degraded' : 'up';
+  } else if (/^(degraded|restarting|starting|deploying|in_progress|queued)$/.test(status)) {
+    state = 'degraded';
+  } else if (/^(exited|stopped|failed|error|dead|removing)$/.test(status)) {
+    state = 'down';
+  }
+
+  return { status, health: health && health !== 'unknown' ? health : undefined, state };
 };
 
 const faviconFor = (url: string | undefined): string | undefined => {
@@ -24,77 +64,166 @@ const faviconFor = (url: string | undefined): string | undefined => {
   }
 
   try {
-    const origin = new URL(url).origin;
-    return `https://www.google.com/s2/favicons?sz=64&domain_url=${encodeURIComponent(origin)}`;
+    // Loaded directly by the browser from the app itself; no third-party favicon service.
+    return new URL('/favicon.ico', url).toString();
   } catch {
     return undefined;
   }
 };
 
-const mapApp = (value: Record<string, unknown>): CoolifyApp => {
-  const url = firstUrl(value.fqdn) ?? firstUrl(value.domains);
+const stringOrUndefined = (value: unknown): string | undefined =>
+  typeof value === 'string' && value.trim() ? value.trim() : undefined;
+
+export const mapCoolifyResource = (value: Record<string, unknown>, kind: CoolifyApp['kind']): CoolifyApp => {
+  const url = firstUrl(value.fqdn) ?? firstUrl(value.domains) ?? firstUrl(value.url);
   const id = String(value.uuid ?? value.id ?? value.name ?? crypto.randomUUID());
-  const name = String(value.name ?? value.description ?? value.uuid ?? 'Unnamed app');
+  const name = stringOrUndefined(value.name) ?? stringOrUndefined(value.description) ?? id;
+  const { status, health, state } = parseCoolifyStatus(value.status);
 
   return {
-    id,
+    id: `${kind}:${id}`,
+    kind,
     name,
-    status: String(value.status ?? 'unknown'),
+    status,
+    health,
+    state,
     url,
-    branch: typeof value.git_branch === 'string' ? value.git_branch : undefined,
-    project: typeof value.project_name === 'string' ? value.project_name : undefined,
-    updatedAt: typeof value.updated_at === 'string' ? value.updated_at : undefined,
+    branch: kind === 'application' ? stringOrUndefined(value.git_branch) : undefined,
+    updatedAt: stringOrUndefined(value.updated_at),
     faviconUrl: faviconFor(url)
   };
 };
 
-const loadCoolify = async (): Promise<CoolifySection> => {
+const toCollection = (payload: unknown): Record<string, unknown>[] => {
+  const collection = Array.isArray(payload)
+    ? payload
+    : Array.isArray((payload as { data?: unknown } | null)?.data)
+      ? (payload as { data: unknown[] }).data
+      : undefined;
+
+  if (!collection) {
+    throw new ServiceError('Coolify returned an unexpected response. Check that COOLIFY_API_URL points at your Coolify instance.');
+  }
+
+  return collection.filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null);
+};
+
+const requestCoolify = async (config: CoolifyConfig, resource: 'applications' | 'services'): Promise<unknown> => {
+  const url = new URL(`${config.baseUrl}/${resource}`);
+  if (config.tag) {
+    url.searchParams.set('tag', config.tag);
+  }
+
+  let response: Response;
+  try {
+    response = await withTimeout(
+      (signal) =>
+        fetch(url, {
+          signal,
+          // A redirect (for example http -> https) would make fetch drop the Authorization header,
+          // which Coolify then reports as a confusing 401. Surface it instead of following it.
+          redirect: 'manual',
+          headers: {
+            Authorization: `Bearer ${config.token}`,
+            Accept: 'application/json'
+          }
+        }),
+      config.timeoutMs
+    );
+  } catch (error) {
+    if (error instanceof Error && /timed out/.test(error.message)) {
+      throw new ServiceError(`Coolify did not answer within ${config.timeoutMs}ms.`, { cause: error });
+    }
+
+    throw new ServiceError('Could not reach Coolify. Check COOLIFY_API_URL.', { cause: error });
+  }
+
+  if (response.status >= 300 && response.status < 400) {
+    throw new ServiceError(
+      `Coolify redirected the API request (HTTP ${response.status}). Set COOLIFY_API_URL to the final URL, for example https:// instead of http://.`
+    );
+  }
+
+  if (response.status === 401 || response.status === 403) {
+    const body = (await response.text().catch(() => '')).toLowerCase();
+    if (body.includes('api is disabled') || body.includes('not allowed to access the api')) {
+      throw new ServiceError('The Coolify API is disabled. Enable it under Settings > Advanced in Coolify.');
+    }
+
+    throw new ServiceError(
+      `Coolify rejected the API token (HTTP ${response.status}). Check COOLIFY_API_TOKEN and that it has read access.`
+    );
+  }
+
+  if (!response.ok) {
+    throw new ServiceError(`Coolify ${resource} request failed with HTTP ${response.status}.`);
+  }
+
+  try {
+    return (await response.json()) as unknown;
+  } catch (error) {
+    throw new ServiceError('Coolify returned a non-JSON response. Check that COOLIFY_API_URL points at your Coolify instance.', {
+      cause: error
+    });
+  }
+};
+
+const stateOrder: Record<CoolifyAppState, number> = { down: 0, degraded: 1, unknown: 2, up: 3 };
+
+export const sortCoolifyApps = (apps: CoolifyApp[]): CoolifyApp[] =>
+  [...apps].sort((left, right) => stateOrder[left.state] - stateOrder[right.state] || left.name.localeCompare(right.name));
+
+const getConfig = (): CoolifyConfig | undefined => {
   const rawUrl = getEnv('COOLIFY_API_URL') ?? getEnv('COOLIFY_URL');
   const token = getEnv('COOLIFY_API_TOKEN');
 
   if (!rawUrl || !token) {
+    return undefined;
+  }
+
+  return {
+    baseUrl: normalizeBaseUrl(rawUrl),
+    token,
+    tag: getEnv('COOLIFY_TAG'),
+    timeoutMs: getEnvNumber('COOLIFY_TIMEOUT_MS', 5_000),
+    includeServices: getEnv('COOLIFY_INCLUDE_SERVICES') !== 'false'
+  };
+};
+
+export const loadCoolify = async (): Promise<CoolifySection> => {
+  const config = getConfig();
+  if (!config) {
     return {
       ...missingConfig('Set COOLIFY_API_URL and COOLIFY_API_TOKEN to list deployed applications.'),
       apps: []
     };
   }
 
-  const baseUrl = normalizeBaseUrl(rawUrl);
-  const tag = getEnv('COOLIFY_TAG');
-  const url = new URL(`${baseUrl}/applications`);
-  if (tag) {
-    url.searchParams.set('tag', tag);
-  }
-
-  const timeoutMs = getEnvNumber('COOLIFY_TIMEOUT_MS', 5_000);
-  const payload = await withTimeout(async (signal) => {
-    const response = await fetch(url, {
-      signal,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/json'
-      }
-    });
-    await ensureOk(response, 'Coolify applications request');
-
-    return (await response.json()) as unknown;
-  }, timeoutMs);
-  const collection = Array.isArray(payload)
-    ? payload
-    : Array.isArray((payload as { data?: unknown }).data)
-      ? ((payload as { data: unknown[] }).data)
-      : [];
+  const [applications, services] = await Promise.all([
+    requestCoolify(config, 'applications').then(toCollection),
+    // Services are optional: older Coolify versions or tokens without access should not hide applications.
+    config.includeServices
+      ? requestCoolify(config, 'services')
+          .then(toCollection)
+          .catch((error: unknown) => {
+            console.warn(`Coolify services skipped: ${error instanceof Error ? error.message : 'unknown error'}`);
+            return [];
+          })
+      : Promise.resolve([])
+  ]);
 
   return {
     ...readyMeta(),
-    apps: collection.filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null).map(mapApp),
-    sourceUrl: rawUrl
+    apps: sortCoolifyApps([
+      ...applications.map((item) => mapCoolifyResource(item, 'application')),
+      ...services.map((item) => mapCoolifyResource(item, 'service'))
+    ])
   };
 };
 
 export const getCoolify = async (): Promise<CoolifySection> => {
   try {
-    return await cached('coolify', 60_000, loadCoolify);
+    return await cached('coolify', 30_000, loadCoolify);
   } catch (error) {
     return {
       ...errorMeta(error, 'Coolify applications are unavailable.'),
