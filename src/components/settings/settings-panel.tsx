@@ -24,7 +24,7 @@ export type SettingsPanelProps = {
   cards: SettingsCardInfo[];
 };
 
-const sectionTitle = 'font-mono text-xs font-semibold uppercase text-muted-foreground';
+const sectionTitle = 'text-base font-bold';
 
 /**
  * The gear button and its settings popover: theme (this device), cards (order, visibility,
@@ -91,7 +91,7 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
         type="button"
         variant="outline"
         size="icon"
-        className="bg-card/95 panel-shadow"
+        className="size-10 rounded-full border-transparent bg-card panel-shadow"
         aria-label="Settings"
         aria-expanded={open}
         aria-controls={panelId}
@@ -108,7 +108,7 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
           id={panelId}
           role="dialog"
           aria-label="Settings"
-          className="absolute right-0 top-11 max-h-[calc(100dvh-5rem)] w-[min(22rem,calc(100vw-2rem))] space-y-4 overflow-y-auto rounded-lg border bg-card p-4 text-card-foreground panel-shadow"
+          className="absolute right-0 top-12 max-h-[calc(100dvh-9rem)] w-[min(24rem,calc(100vw-2rem))] space-y-4 overflow-y-auto rounded-[24px] border bg-card p-5 text-card-foreground shadow-2xl"
         >
           <section className="space-y-2">
             <h2 className={sectionTitle}>Theme</h2>

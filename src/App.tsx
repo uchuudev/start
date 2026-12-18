@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { RefreshCw } from 'lucide-react';
 
 import { CardView, cardComponents, isDataCard } from '@/cards/registry';
+import { Greeting } from '@/components/dashboard/greeting';
 import { settingsCardInfos } from '@/components/settings/card-list-items';
 import { SettingsPanel } from '@/components/settings/settings-panel';
 import { Button } from '@/components/ui/button';
@@ -46,40 +47,44 @@ export default function App(): React.JSX.Element {
   };
 
   return (
-    <main className="dashboard-grid min-h-screen">
-      <div className="fixed right-4 top-4 z-20 flex flex-wrap items-center justify-end gap-2 sm:right-6">
-        <div className="hidden rounded-md border bg-card/95 px-3 py-2 font-mono text-xs text-muted-foreground panel-shadow sm:block">
-          {data.generatedAt ? `Updated ${formatDateTime(data.generatedAt)}` : 'Waiting for data'}
+    <main className="mx-auto min-h-screen max-w-[1320px] px-4 pb-10 sm:px-7 lg:px-10">
+      <header className="relative z-20 flex items-center justify-between gap-1 py-6 sm:py-9">
+        <Greeting />
+        <div className="flex items-center gap-2">
+          <div className="mr-2 hidden text-xs font-medium text-muted-foreground lg:block">
+            {data.generatedAt ? `Updated ${formatDateTime(data.generatedAt)}` : 'Waiting for data'}
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              if (catalog.error) {
+                void catalog.reload();
+              }
+              void settings.reload();
+              void refresh();
+            }}
+            disabled={loading}
+            aria-label="Refresh"
+            className="size-10 rounded-full border-transparent bg-card px-0 panel-shadow sm:w-auto sm:px-4"
+          >
+            <RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} aria-hidden="true" />
+            <span className="hidden sm:inline">Refresh</span>
+          </Button>
+          <SettingsPanel theme={theme} onThemeChange={setTheme} controller={settings} cards={cards} />
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => {
-            if (catalog.error) {
-              void catalog.reload();
-            }
-            void settings.reload();
-            void refresh();
-          }}
-          disabled={loading}
-          className="bg-card/95 panel-shadow"
-        >
-          <RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} aria-hidden="true" />
-          Refresh
-        </Button>
-        <SettingsPanel theme={theme} onThemeChange={setTheme} controller={settings} cards={cards} />
-      </div>
+      </header>
 
-      <div className="flex w-full flex-col gap-5 px-4 py-5 pt-20 sm:px-6 lg:px-8">
+      <div className="flex flex-col gap-5">
         {shownError ? (
           <header>
             <p className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm">{shownError}</p>
           </header>
         ) : null}
 
-        <div className="dashboard-masonry">
+        <div className="grid items-start gap-5 md:grid-cols-2 min-[1120px]:grid-cols-3">
           {shown.map((id) => (
-            <div key={id} className="contents" data-card={id}>
+            <div key={id} className="min-w-0" data-card={id}>
               <CardView id={id} data={data} options={clientOptions(id)} />
             </div>
           ))}

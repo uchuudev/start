@@ -1,59 +1,64 @@
-@import url("https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: oklch(0.965 0.006 145);
-  --foreground: oklch(0.145 0.005 145);
-  --card: oklch(0.995 0.002 145);
-  --card-foreground: oklch(0.145 0.005 145);
-  --popover: oklch(0.995 0.002 145);
-  --popover-foreground: oklch(0.145 0.005 145);
-  --primary: oklch(0.47 0.145 155);
-  --primary-foreground: oklch(0.985 0.004 145);
-  --secondary: oklch(0.90 0.018 95);
-  --secondary-foreground: oklch(0.18 0.015 145);
-  --muted: oklch(0.925 0.006 145);
-  --muted-foreground: oklch(0.43 0.012 145);
-  --accent: oklch(0.69 0.17 38);
-  --accent-foreground: oklch(0.145 0.005 145);
-  --destructive: oklch(0.58 0.19 24);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.82 0.009 145);
-  --input: oklch(0.87 0.006 145);
-  --ring: oklch(0.47 0.145 155);
-  --chart-1: oklch(0.47 0.145 155);
-  --chart-2: oklch(0.58 0.17 255);
-  --chart-3: oklch(0.62 0.18 24);
-  --chart-4: oklch(0.69 0.17 78);
-  --chart-5: oklch(0.52 0.12 315);
-  --radius: 0.5rem;
-  --font-sans: "Archivo", "Aptos", sans-serif;
-  --font-mono: "IBM Plex Mono", "Cascadia Code", monospace;
+  --background: #fcf9f2;
+  --sky: #c9e7ff;
+  --foreground: #203956;
+  --card: #fffefa;
+  --primary: #2964a2;
+  --primary-foreground: white;
+  --secondary: #e9e4ff;
+  --muted: #edf3f9;
+  --muted-foreground: #50657d;
+  --accent: #ffdfc9;
+  --destructive: #ad384c;
+  --border: #dbe5ee;
+  --input: #a4b7ca;
+  --shadow: #456da51a;
+  --blue: #d9edff;
+  --mint: #d6f4e8;
+  --green: #17644c;
+  --purple: #674699;
+  --orange: #914322;
+  --radius: 1rem;
+  --font-sans: ui-rounded, "Quicksand", "Avenir Next", "Ubuntu Sans", system-ui, sans-serif;
+  --font-mono: var(--font-sans);
 }
 
 .dark {
-  --background: oklch(0.145 0.006 145);
-  --foreground: oklch(0.94 0.006 145);
-  --card: oklch(0.19 0.009 145);
-  --card-foreground: oklch(0.94 0.006 145);
-  --popover: oklch(0.18 0.009 145);
-  --popover-foreground: oklch(0.94 0.006 145);
-  --primary: oklch(0.68 0.16 155);
-  --primary-foreground: oklch(0.12 0.006 145);
-  --secondary: oklch(0.27 0.018 95);
-  --secondary-foreground: oklch(0.90 0.008 145);
-  --muted: oklch(0.25 0.006 145);
-  --muted-foreground: oklch(0.70 0.012 145);
-  --accent: oklch(0.75 0.17 78);
-  --accent-foreground: oklch(0.12 0.006 145);
-  --destructive: oklch(0.64 0.19 24);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.34 0.012 145);
-  --input: oklch(0.30 0.012 145);
-  --ring: oklch(0.68 0.16 155);
+  color-scheme: dark;
+  --background: #101b30;
+  --sky: #233e64;
+  --foreground: #eff6ff;
+  --card: #1c2d46;
+  --primary: #9ed1ff;
+  --primary-foreground: #112944;
+  --secondary: #40385f;
+  --muted: #283c56;
+  --muted-foreground: #b7cbe2;
+  --accent: #543b39;
+  --destructive: #ff9da9;
+  --border: #354962;
+  --input: #607997;
+  --shadow: #030b1b40;
+  --blue: #29496b;
+  --mint: #204843;
+  --green: #94e7c5;
+  --purple: #d5baff;
+  --orange: #ffc399;
+}
+
+:root, .dark {
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --secondary-foreground: var(--purple);
+  --accent-foreground: var(--orange);
+  --destructive-foreground: var(--background);
+  --ring: var(--primary);
 }
 
 @theme inline {
@@ -109,34 +114,68 @@
   }
 }
 
-@layer utilities {
-  .dashboard-grid {
-    background-image:
-      linear-gradient(to right, oklch(0.78 0.01 145 / 0.35) 1px, transparent 1px),
-      linear-gradient(to bottom, oklch(0.78 0.01 145 / 0.35) 1px, transparent 1px);
-    background-size: 44px 44px;
+
+body {
+  background-image: linear-gradient(var(--sky), transparent min(76vh, 48rem));
+  background-repeat: no-repeat;
+  font-weight: 500;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 3px;
+}
+
+button:enabled {
+  cursor: pointer;
+}
+
+.panel-shadow {
+  box-shadow: 0 3px 5px var(--shadow), 0 14px 36px -10px var(--shadow);
+}
+
+[data-card] {
+  --tint: var(--blue);
+  --ink: var(--primary);
+}
+
+[data-card="calendar"] {
+  --tint: var(--accent);
+  --ink: var(--orange);
+}
+
+[data-card="currency"], [data-card="coolify"] {
+  --tint: var(--mint);
+  --ink: var(--green);
+}
+
+[data-card="wanikani"] {
+  --tint: var(--secondary);
+  --ink: var(--purple);
+}
+
+.dashboard-tile h2 svg {
+  padding: 8px;
+  width: 36px;
+  height: 36px;
+  border-radius: 14px;
+  background: var(--tint);
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .dashboard-tile, button {
+    transition: transform 180ms ease, background-color 180ms ease;
   }
 
-  .dark .dashboard-grid {
-    background-image:
-      linear-gradient(to right, oklch(0.32 0.01 145 / 0.35) 1px, transparent 1px),
-      linear-gradient(to bottom, oklch(0.32 0.01 145 / 0.35) 1px, transparent 1px);
+  .dashboard-tile:hover, button:enabled:hover {
+    transform: translateY(-2px);
   }
+}
 
-  .panel-shadow {
-    box-shadow: 0 24px 60px -34px oklch(0.16 0.02 145 / 0.42);
-  }
-
-  .dashboard-masonry {
-    column-gap: 1rem;
-    column-width: 26rem;
-  }
-
-  .dashboard-tile {
-    break-inside: avoid;
-    display: inline-block;
-    margin-bottom: 1rem;
-    vertical-align: top;
-    width: 100%;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }

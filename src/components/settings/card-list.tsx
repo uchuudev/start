@@ -52,7 +52,7 @@ const CardRow = ({ item, disabled, expanded, onToggleExpanded, onVisibleChange, 
       className={cn('rounded bg-card', isDragging && 'relative z-10 shadow-md ring-1 ring-border')}
       data-card-setting={item.id}
     >
-      <div className="flex items-center gap-1 px-1 py-1 text-sm hover:bg-muted/50">
+      <div className="flex items-center gap-1 rounded-xl px-1 py-1.5 text-sm hover:bg-muted/50">
         <button
           ref={setActivatorNodeRef}
           type="button"
@@ -71,7 +71,7 @@ const CardRow = ({ item, disabled, expanded, onToggleExpanded, onVisibleChange, 
           </span>
           <input
             type="checkbox"
-            className="h-4 w-4 shrink-0 accent-[var(--primary)]"
+            className="size-5 shrink-0 cursor-pointer accent-[var(--primary)]"
             checked={item.visible}
             disabled={disabled}
             onChange={(event) => onVisibleChange(event.target.checked)}
