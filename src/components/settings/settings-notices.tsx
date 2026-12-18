@@ -9,7 +9,7 @@ export type SettingsNoticesProps = {
   onDismissError: () => void;
 };
 
-const noticeClass = 'rounded-md border p-2 text-xs';
+const noticeClass = 'rounded-lg border p-2 text-xs';
 
 /** Why settings can't be saved, a recovered settings file, or the last error. Renders nothing when all is well. */
 export const SettingsNotices = ({ storage, error, onDismissError }: SettingsNoticesProps): React.JSX.Element | null => {

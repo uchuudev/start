@@ -24,7 +24,7 @@ export const CardOptionsForm = ({ id, title, stored, defaults, disabled, onSave 
 
   return (
     <form
-      className="space-y-3 rounded-md border bg-muted/30 p-3"
+      className="space-y-3 rounded-xl bg-muted/50 p-3"
       aria-label={`${title} options`}
       // Our own validation messages (same rules as the server) replace the browser's.
       noValidate

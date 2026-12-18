@@ -19,7 +19,7 @@ export type OptionInputProps = {
 };
 
 const inputClass =
-  'w-full rounded-md border bg-background px-2 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[invalid=true]:border-destructive disabled:opacity-60';
+  'w-full rounded-lg border bg-card px-2.5 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[invalid=true]:border-destructive disabled:opacity-60';
 
 /** Clock rows: label + time zone, with add and remove. */
 const ClockListInput = ({ id, field, draft, onChange, invalid, describedBy, disabled }: OptionInputProps & { draft: Clock[] }): React.JSX.Element => {

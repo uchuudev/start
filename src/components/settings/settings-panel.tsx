@@ -24,7 +24,7 @@ export type SettingsPanelProps = {
   cards: SettingsCardInfo[];
 };
 
-const sectionTitle = 'font-mono text-xs font-semibold uppercase text-muted-foreground';
+const sectionTitle = 'text-sm font-semibold';
 
 /**
  * The gear button and its settings popover: theme (this device), cards (order, visibility,
@@ -89,9 +89,9 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
     <div ref={panelRef} className="relative">
       <Button
         type="button"
-        variant="outline"
+        variant="ghost"
         size="icon"
-        className="bg-card/95 panel-shadow"
+        className="text-muted-foreground hover:text-primary aria-expanded:bg-muted aria-expanded:text-primary"
         aria-label="Settings"
         aria-expanded={open}
         aria-controls={panelId}
@@ -108,16 +108,16 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
           id={panelId}
           role="dialog"
           aria-label="Settings"
-          className="absolute right-0 top-11 max-h-[calc(100dvh-5rem)] w-[min(22rem,calc(100vw-2rem))] space-y-4 overflow-y-auto rounded-lg border bg-card p-4 text-card-foreground panel-shadow"
+          className="absolute right-0 top-11 max-h-[calc(100dvh-6rem)] w-[min(24rem,calc(100vw-2.5rem))] space-y-6 overflow-y-auto rounded-2xl border bg-card p-5 text-card-foreground panel-shadow"
         >
-          <section className="space-y-2">
+          <section className="space-y-3">
             <h2 className={sectionTitle}>Theme</h2>
             <ThemePicker value={theme} onChange={onThemeChange} />
           </section>
 
           <SettingsNotices storage={storage} error={controller.error} onDismissError={controller.dismissError} />
 
-          <section className="space-y-2">
+          <section className="space-y-3">
             <h2 className={sectionTitle}>Cards</h2>
             <CardList
               items={items}
@@ -145,7 +145,7 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
             <p className="text-xs text-muted-foreground">Shared by every device that opens this page.</p>
           </section>
 
-          <section className="space-y-2">
+          <section className="space-y-3">
             <h2 className={sectionTitle}>Backup</h2>
             <BackupActions
               disabled={readOnly}
