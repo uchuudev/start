@@ -1,11 +1,8 @@
+import { Clock3 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 import type { ClientCardProps } from '@/cards/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-
-/** "UK and Japan", "UK, Japan and US". */
-const listLabels = (labels: readonly string[]): string =>
-  labels.length > 1 ? `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}` : (labels[0] ?? '');
 
 const timeFormatter = (timeZone: string): Intl.DateTimeFormat =>
   new Intl.DateTimeFormat('en-GB', {
@@ -24,6 +21,23 @@ const dateFormatter = (timeZone: string): Intl.DateTimeFormat =>
     year: 'numeric',
     timeZone
   });
+
+const Dial = ({ time }: { time: string }): React.JSX.Element => {
+  const [hours, minutes, seconds] = time.split(':').map(Number);
+  return (
+    <svg className="size-[74px] shrink-0" viewBox="-40 -40 80 80" aria-hidden="true" stroke="currentColor">
+      <circle r="39" className="fill-background stroke-border" />
+      {Array.from({ length: 60 }, (_, i) => (
+        <path key={i} d={i % 5 ? 'M0 -35v2' : 'M0 -35v5'} transform={`rotate(${i * 6})`}
+          className={i % 5 ? 'stroke-border' : 'stroke-muted-foreground'} />
+      ))}
+      <path strokeWidth="3" strokeLinecap="round" d="M0 0V-17" transform={`rotate(${hours * 30 + minutes / 2})`} />
+      <path strokeWidth="2" strokeLinecap="round" d="M0 0V-26" transform={`rotate(${minutes * 6})`} />
+      <path className="stroke-primary" d="M0 6V-32" transform={`rotate(${seconds * 6})`} />
+      <circle r="2.5" className="fill-primary stroke-none" />
+    </svg>
+  );
+};
 
 export const DateTimePanel = ({ options: { clocks } }: ClientCardProps<'time'>): React.JSX.Element => {
   const [now, setNow] = useState(() => new Date());
@@ -44,22 +58,26 @@ export const DateTimePanel = ({ options: { clocks } }: ClientCardProps<'time'>):
 
   return (
     <Card className="dashboard-tile">
-      <CardHeader className="pb-4">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <CardTitle>Time</CardTitle>
-            <CardDescription>{listLabels(clocks.map((clock) => clock.label))}</CardDescription>
-          </div>
-        </div>
+      <CardHeader>
+        <CardTitle><Clock3 aria-hidden="true" />Time</CardTitle>
+        <CardDescription>24H</CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-        {formatters.map((zone, index) => (
-          <div key={`${index}-${zone.timeZone}`} className="rounded-md border bg-background p-4">
-            <p className="font-mono text-xs font-semibold uppercase text-muted-foreground">{zone.label}</p>
-            <p className="mt-2 font-mono text-3xl font-bold tabular-nums">{zone.time.format(now)}</p>
-            <p className="mt-1 text-sm text-muted-foreground">{zone.date.format(now)}</p>
-          </div>
-        ))}
+      <CardContent className="divide-y">
+        {formatters.map((zone, index) => {
+          const time = zone.time.format(now);
+          return (
+            <div key={index} className="flex items-center gap-5 py-4">
+              <Dial time={time} />
+              <div className="min-w-0">
+                <p className="font-mono text-xs font-bold uppercase tracking-wider text-primary">{zone.label}</p>
+                <p className="font-mono text-4xl font-semibold tracking-tight">
+                  {time.slice(0, 5)}<span className="text-2xl text-muted-foreground">{time.slice(5)}</span>
+                </p>
+                <p className="text-xs text-muted-foreground">{zone.date.format(now)}</p>
+              </div>
+            </div>
+          );
+        })}
       </CardContent>
     </Card>
   );

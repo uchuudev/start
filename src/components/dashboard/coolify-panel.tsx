@@ -1,51 +1,29 @@
-import { useState } from 'react';
-import { ExternalLink, ServerCog } from 'lucide-react';
+import { Box, ExternalLink, Layers, ServerCog } from 'lucide-react';
 
 import { PanelMessage } from '@/components/dashboard/panel-message';
-import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import type { CardProps } from '@/cards/types';
-import type { CoolifyApp, CoolifyAppState } from '@/types/dashboard';
+import type { CoolifyApp } from '@/types/dashboard';
 
 type CoolifyPanelProps = CardProps<'coolify'>;
 
-const stateVariant: Record<CoolifyAppState, 'ok' | 'warn' | 'destructive' | 'outline'> = {
-  up: 'ok',
-  degraded: 'warn',
-  down: 'destructive',
-  unknown: 'outline'
-};
-
-const AppIcon = ({ app }: { app: CoolifyApp }): React.JSX.Element => {
-  const [failed, setFailed] = useState(false);
-
-  return (
-    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border bg-background">
-      {app.faviconUrl && !failed ? (
-        <img className="h-5 w-5" src={app.faviconUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
-      ) : (
-        <ServerCog className="h-4 w-4" aria-hidden="true" />
-      )}
-    </div>
-  );
-};
-
 const AppRow = ({ app }: { app: CoolifyApp }): React.JSX.Element => {
+  const Icon = app.kind === 'service' ? ServerCog : Box;
   const subtitle = [app.kind === 'service' ? 'service' : app.branch, app.url ? new URL(app.url).host : 'No public URL']
     .filter(Boolean)
     .join(' · ');
   const content = (
     <div className="flex min-w-0 items-center gap-3">
-      <AppIcon app={app} />
+      <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <div className="min-w-0">
-        <p className="truncate text-sm font-bold">{app.name}</p>
+        <p className="truncate text-sm font-semibold">{app.name}</p>
         <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
       </div>
     </div>
   );
 
   return (
-    <div className="flex items-center justify-between gap-3 rounded-md border bg-background p-3" data-state={app.state}>
+    <div className="flex items-center justify-between gap-2 py-2" data-state={app.state}>
       {app.url ? (
         <a href={app.url} className="min-w-0 flex-1 hover:underline" target="_blank" rel="noreferrer">
           {content}
@@ -54,10 +32,12 @@ const AppRow = ({ app }: { app: CoolifyApp }): React.JSX.Element => {
         <div className="min-w-0 flex-1">{content}</div>
       )}
       <div className="flex shrink-0 items-center gap-2">
-        <Badge variant={stateVariant[app.state]} title={app.health ? `${app.status} (${app.health})` : app.status}>
-          {app.health && app.health !== 'healthy' ? `${app.status} · ${app.health}` : app.status}
-        </Badge>
-        {app.url ? <ExternalLink className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> : null}
+        <span className="flex items-center gap-2 font-mono text-xs text-[var(--status)]"
+          title={[app.status, app.health].filter(Boolean).join(' · ')}>
+          <span className="size-1.5 rounded-full bg-current" />
+          {app.state === 'degraded' && app.health === 'unhealthy' ? app.health : app.status}
+        </span>
+        {app.url ? <ExternalLink className="size-3 text-muted-foreground" aria-hidden="true" /> : <span className="w-3" />}
       </div>
     </div>
   );
@@ -76,26 +56,16 @@ export const CoolifyPanel = ({ data: coolify }: CoolifyPanelProps): React.JSX.El
   const apps = coolify?.apps ?? [];
 
   return (
-    <Card className="dashboard-tile">
+    <Card className="dashboard-tile" data-status={coolify?.status}>
       <CardHeader>
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <CardTitle>Coolify</CardTitle>
-            <CardDescription>{summary(apps)}</CardDescription>
-          </div>
-        </div>
+        <CardTitle><Layers aria-hidden="true" />Coolify</CardTitle>
+        <CardDescription>{summary(apps)}</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-3">
-        {apps.map((app) => (
-          <AppRow key={app.id} app={app} />
-        ))}
-        {!apps.length ? (
-          <PanelMessage
-            message={
-              coolify?.status === 'ready' ? 'Coolify returned no applications.' : (coolify?.message ?? 'Loading Coolify applications…')
-            }
-          />
-        ) : null}
+      <CardContent className="divide-y">
+        {apps.map((app) => <AppRow key={app.id} app={app} />)}
+        {!apps.length && (
+          <PanelMessage message={coolify ? coolify.message ?? 'No applications.' : 'Loading applications…'} />
+        )}
       </CardContent>
     </Card>
   );

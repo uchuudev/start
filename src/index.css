@@ -3,7 +3,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-
 :root {
   --background: #edf1f5;
   --foreground: #152235;
@@ -127,3 +126,11 @@
 [data-state="degraded"] { --status: var(--warning); }
 [data-state="down"] { --status: var(--destructive); }
 [data-state="unknown"] { --status: var(--muted-foreground); }
+
+[data-status="error"] .panel-message {
+  @apply border-destructive/30 bg-destructive/5 text-destructive;
+}
+
+[data-status="error"] .panel-message svg {
+  color: inherit;
+}
