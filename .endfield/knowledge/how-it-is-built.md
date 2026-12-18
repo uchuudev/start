@@ -1,8 +1,9 @@
-# start: build, run, deploy (as of 2026-12-18, branch `dashboard`)
+# start: build, run, deploy (main at c9e1a59, 2026-12-19)
 
-- Package manager Bun (bun.lock), bun 1.4.5 / node 24 on miina. `.npmrc` engine-strict=true but no `engines` field.
-- Scripts: `bun run dev` (vite dev --host 0.0.0.0, API middleware mounted in vite.config.ts), `build` (tsc + vite build), `check` (tsc only), `start` (bun server/index.ts serves dist/ on PORT, default 3000), `preview`.
-- No tests, no lint (no vitest/eslint/prettier). Only tsc + build. .editorconfig exists.
-- Deploy: Nixpacks (nixpacks.toml: bun, `bun install --frozen-lockfile`, `bun run build`, start `bun run start`; nixpkgs pinned by hash), presumably Coolify on miina. No Dockerfile. A Docker build/deploy workflow was added (ec6df9b) then reverted (b88ac65).
-- CI: no .github dir at all; deliberate ("No need for deploy workflow as no tests"). If CI is added: runs-on blacksmith-2vcpu-ubuntu-2404, push only on main, pull_request otherwise.
-- Env var NAMES: COOLIFY_API_URL, COOLIFY_API_TOKEN; FASTMAIL_CALDAV_USERNAME/PASSWORD/URL, FASTMAIL_CALENDAR_LIMIT, FASTMAIL_CALENDAR_LOOKAHEAD_DAYS; WANIKANI_API_TOKEN; optional SYSTEM_TEMPERATURE_ROOT, SYSTEM_TEMPERATURE_PATH, DASHBOARD_DEBUG_ERRORS, PORT (last two missing from .env.example/README). Never print values.
+- Bun (bun.lock), bun 1.4.5 / node 24 on miina; `engines` set; engine-strict.
+- Scripts: `bun run dev` (vite dev, API middleware mounted in vite.config.ts), `check` (tsc), `test` (Vitest, 63 tests on server services), `build` (tsc + vite build), `start` (bun server/index.ts serves dist/ on PORT, default 3000). No lint tool.
+- CI: .github/workflows/ci.yml on `blacksmith-2vcpu-ubuntu-2404`: bun install --frozen-lockfile, check, test, build; push on main + pull_request; no deploy job. Changing any workflow file needs `endfield-gh-token --workflows start`.
+- Deploy: Coolify (Nixpacks, nixpacks.toml: bun) at https://start.aminyan.dev. Coolify's branch for the app is `dashboard` (should be `main`; switch pending with Perlica). No Dockerfile.
+- API: unauthenticated, LAN/tailnet only (documented in README Security note). GET /api/dashboard and /api/dashboard/<section> (coolify, calendar, ...), no-store JSON, x-time-zone header.
+- Env var NAMES (all documented in .env.example): COOLIFY_API_URL, COOLIFY_API_TOKEN (read-only; in the Coolify app the URL is Coolify's internal address); FASTMAIL_CALDAV_*, FASTMAIL_CALENDAR_*; WANIKANI_API_TOKEN; SYSTEM_TEMPERATURE_ROOT/PATH; DASHBOARD_DEBUG_ERRORS; PORT; currency base/symbols. Never print values; never commit hostnames/IPs/emails (public repo).
+- Coolify card: accepts URL with or without /api/v1, no redirects followed, clear per-card errors, lists services as well as applications, URL not sent to the browser.
