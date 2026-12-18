@@ -1,0 +1,158 @@
+import { describe, expect, it } from 'vitest';
+
+import { calendarReportBody, eventsFromIcs, normalizeTimeZone, parseCalendarMultistatus } from '../fastmail';
+
+const calendar = (...events: string[]): string =>
+  ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//test//EN', ...events, 'END:VCALENDAR'].join('\r\n');
+
+const vevent = (lines: string[]): string => ['BEGIN:VEVENT', ...lines, 'END:VEVENT'].join('\r\n');
+
+const rangeStart = new Date('2026-03-01T00:00:00Z');
+const rangeEnd = new Date('2026-04-30T00:00:00Z');
+
+describe('normalizeTimeZone', () => {
+  it('keeps valid IANA zones and falls back for junk', () => {
+    expect(normalizeTimeZone('Asia/Tokyo')).toBe('Asia/Tokyo');
+    expect(normalizeTimeZone('Not/AZone')).not.toBe('Not/AZone');
+    expect(normalizeTimeZone(undefined)).toBeTruthy();
+  });
+});
+
+describe('eventsFromIcs', () => {
+  it('reads UTC events as-is', () => {
+    const ics = calendar(
+      vevent(['UID:utc-1', 'SUMMARY:Standup', 'LOCATION:Room 1', 'DTSTART:20260310T090000Z', 'DTEND:20260310T093000Z'])
+    );
+
+    expect(eventsFromIcs(ics, rangeStart, rangeEnd, 'Europe/London')).toEqual([
+      {
+        id: 'utc-1',
+        title: 'Standup',
+        location: 'Room 1',
+        startsAt: '2026-03-10T09:00:00.000Z',
+        endsAt: '2026-03-10T09:30:00.000Z',
+        allDay: false
+      }
+    ]);
+  });
+
+  it('resolves TZID times with Intl, across a DST change', () => {
+    const ics = calendar(
+      vevent(['UID:tz-1', 'SUMMARY:Before BST', 'DTSTART;TZID=Europe/London:20260327T100000', 'DTEND;TZID=Europe/London:20260327T110000']),
+      vevent(['UID:tz-2', 'SUMMARY:After BST', 'DTSTART;TZID=Europe/London:20260330T100000', 'DTEND;TZID=Europe/London:20260330T110000']),
+      vevent(['UID:tz-3', 'SUMMARY:Tokyo', 'DTSTART;TZID=Asia/Tokyo:20260330T100000', 'DTEND;TZID=Asia/Tokyo:20260330T110000'])
+    );
+
+    const events = eventsFromIcs(ics, rangeStart, rangeEnd, 'UTC');
+    expect(events.map((event) => [event.title, event.startsAt])).toEqual([
+      ['Before BST', '2026-03-27T10:00:00.000Z'],
+      ['After BST', '2026-03-30T09:00:00.000Z'],
+      ['Tokyo', '2026-03-30T01:00:00.000Z']
+    ]);
+  });
+
+  it('places floating and all-day events in the requested (client) time zone', () => {
+    const ics = calendar(
+      vevent(['UID:float-1', 'SUMMARY:Floating', 'DTSTART:20260310T090000', 'DTEND:20260310T100000']),
+      vevent(['UID:day-1', 'SUMMARY:Holiday', 'DTSTART;VALUE=DATE:20260312', 'DTEND;VALUE=DATE:20260313'])
+    );
+
+    const tokyo = eventsFromIcs(ics, rangeStart, rangeEnd, 'Asia/Tokyo');
+    expect(tokyo.find((event) => event.id === 'float-1')?.startsAt).toBe('2026-03-10T00:00:00.000Z');
+    expect(tokyo.find((event) => event.id === 'day-1')).toMatchObject({
+      allDay: true,
+      startsAt: '2026-03-11T15:00:00.000Z',
+      endsAt: '2026-03-12T15:00:00.000Z'
+    });
+
+    const london = eventsFromIcs(ics, rangeStart, rangeEnd, 'Europe/London');
+    expect(london.find((event) => event.id === 'float-1')?.startsAt).toBe('2026-03-10T09:00:00.000Z');
+  });
+
+  it('expands recurring events inside the range only', () => {
+    const ics = calendar(
+      vevent([
+        'UID:weekly',
+        'SUMMARY:Weekly',
+        'DTSTART;TZID=Europe/London:20260216T180000',
+        'DTEND;TZID=Europe/London:20260216T190000',
+        'RRULE:FREQ=WEEKLY;COUNT=10'
+      ])
+    );
+
+    const events = eventsFromIcs(ics, rangeStart, new Date('2026-04-01T00:00:00Z'), 'UTC');
+    expect(events.map((event) => event.startsAt)).toEqual([
+      '2026-03-02T18:00:00.000Z',
+      '2026-03-09T18:00:00.000Z',
+      '2026-03-16T18:00:00.000Z',
+      '2026-03-23T18:00:00.000Z',
+      // British Summer Time starts on 29 March 2026.
+      '2026-03-30T17:00:00.000Z'
+    ]);
+    expect(events[0]?.endsAt).toBe('2026-03-02T19:00:00.000Z');
+    expect(new Set(events.map((event) => event.id)).size).toBe(events.length);
+  });
+
+  it('drops events outside the range and names untitled ones', () => {
+    const ics = calendar(
+      vevent(['UID:old', 'SUMMARY:Old', 'DTSTART:20260101T090000Z', 'DTEND:20260101T100000Z']),
+      vevent(['UID:late', 'SUMMARY:Late', 'DTSTART:20260601T090000Z', 'DTEND:20260601T100000Z']),
+      vevent(['UID:blank', 'DTSTART:20260315T090000Z', 'DTEND:20260315T100000Z'])
+    );
+
+    expect(eventsFromIcs(ics, rangeStart, rangeEnd, 'UTC')).toEqual([
+      expect.objectContaining({ id: 'blank', title: '(untitled)', location: undefined })
+    ]);
+  });
+});
+
+describe('parseCalendarMultistatus', () => {
+  const escape = (value: string): string => value.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const response = (...ics: string[]): string => `<?xml version="1.0" encoding="utf-8"?>
+<d:multistatus xmlns:d="DAV:" xmlns:cal="urn:ietf:params:xml:ns:caldav">
+${ics
+  .map(
+    (body, index) => `  <d:response>
+    <d:href>/calendar/event-${index}.ics</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getetag>"etag-${index}"</d:getetag>
+        <cal:calendar-data>${escape(body)}</cal:calendar-data>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>`
+  )
+  .join('\n')}
+</d:multistatus>`;
+
+  it('reads calendar-data from every response, whatever the namespace prefix', () => {
+    const xml = response(
+      calendar(vevent(['UID:a', 'SUMMARY:A & B', 'DTSTART:20260310T090000Z', 'DTEND:20260310T100000Z'])),
+      calendar(vevent(['UID:b', 'SUMMARY:Second', 'DTSTART:20260311T090000Z', 'DTEND:20260311T100000Z']))
+    );
+
+    expect(parseCalendarMultistatus(xml, rangeStart, rangeEnd, 'UTC').map((event) => event.title)).toEqual(['A & B', 'Second']);
+  });
+
+  it('skips calendar objects that fail to parse', () => {
+    const xml = response(
+      'not an ics file',
+      calendar(vevent(['UID:ok', 'SUMMARY:Fine', 'DTSTART:20260310T090000Z', 'DTEND:20260310T100000Z']))
+    );
+
+    expect(parseCalendarMultistatus(xml, rangeStart, rangeEnd, 'UTC').map((event) => event.id)).toEqual(['ok']);
+  });
+
+  it('returns nothing for an empty multistatus', () => {
+    expect(parseCalendarMultistatus(response(), rangeStart, rangeEnd, 'UTC')).toEqual([]);
+  });
+});
+
+describe('calendarReportBody', () => {
+  it('asks for VEVENTs in the UTC time range', () => {
+    const body = calendarReportBody(new Date('2026-03-01T12:34:56.789Z'), new Date('2026-04-01T00:00:00Z'));
+    expect(body).toContain('<c:time-range start="20260301T123456Z" end="20260401T000000Z" />');
+    expect(body).toContain('<c:comp-filter name="VEVENT">');
+  });
+});

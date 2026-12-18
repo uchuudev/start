@@ -1,46 +1,41 @@
-# AGENT GUIDELINES
-- Repository: SvelteKit 2 + Svelte 5, Bun-managed dependencies (bun.lock).
-- Install dependencies with `bun install`; avoid mixing npm or pnpm.
-- Dev server via `bun run dev`; production build with `bun run build`.
-- Type and lint checks through `bun run check` (runs `svelte-check`).
-- Tests are not configured; after adding Vitest use `bunx vitest path/to.test.ts` for single cases.
-- For file-scoped diagnostics, run `bunx svelte-check src/routes/+page.svelte`.
-- No Cursor or Copilot rule files exist as of 2025-11-08.
-- Formatting: keep Svelte/TS defaults (space indents, LF newlines, trailing semicolons, use `.editorconfig`).
-- Prefer single quotes in TS/JS, double quotes in JSON, HTML attributes follow DOM casing.
-- Order imports: external packages, `$lib` aliases, then relative paths with blank separations.
-- Maintain ES module syntax; default to named exports over namespace objects.
-- Author Svelte components with `lang="ts"` and Svelte 5 runes such as `$props` / `{@render}`.
-- Name Svelte components in PascalCase; route directories stay lowercase with plus files.
-- Provide explicit return types for exported functions and leverage `satisfies` for configs.
-- Narrow types for props, load data, and action payloads; avoid `any`.
-- Handle failures via SvelteKit `error` or `redirect`; log only when actionable.
-- Tailwind is available through Vite; prefer utility classes before authoring bespoke CSS.
-- Keep assets under `src/lib/assets`; import static resources via `$lib` aliases.
-- Before merging, run `bun run check` and `bun run build` to catch regressions.
+# Agent guidelines
 
---
+Start is a self-hosted start page: React 19 + Vite 7 + Tailwind 4 in `src/`, a small Bun `node:http` server in `server/`. Bun manages dependencies (`bun.lock`); do not use npm or pnpm.
 
-You are able to use the Svelte MCP server, where you have access to comprehensive Svelte 5 and SvelteKit documentation. Here's how to use the available tools effectively:
+## Commands
 
-## Available MCP Tools:
+- `bun install --frozen-lockfile` to install.
+- `bun run dev` runs Vite with the API mounted (`vite.config.ts` plugs `server/middleware.ts` into the dev server).
+- `bun run check` type-checks (`tsc`), `bun run test` runs Vitest, `bun run build` type-checks and builds `dist/`.
+- `bun run start` serves `dist/` and `/api` (`server/index.ts`).
+- Run `check`, `test` and `build` before pushing; CI runs the same.
 
-### 1. list-sections
+## Layout
 
-Use this FIRST to discover all available documentation sections. Returns a structured list with titles, use_cases, and paths.
-When asked about Svelte or SvelteKit topics, ALWAYS use this tool at the start of the chat to find relevant sections.
+- `server/api.ts`: the list of dashboard sections, each wrapped in a timeout with a fallback.
+- `server/services/*.ts`: one file per upstream (Coolify, CalDAV, currency, WaniKani, system). Keep parsing in exported pure functions and test them in `server/services/__tests__/` with fixtures and a mocked `fetch`; tests never call real APIs.
+- `server/services/shared.ts`: env helpers, caching, timeouts, and `ServiceError` for messages that are safe to show in the browser.
+- `src/types/dashboard.ts`: the API payload types shared by server and client.
+- `src/components/dashboard/*-panel.tsx`: one card per section. `src/lib/settings.ts`: client settings (localStorage), validated on load and import.
 
-### 2. get-documentation
+## Public repository: secrets and personal data
 
-Retrieves full documentation content for specific sections. Accepts single or multiple sections.
-After calling the list-sections tool, you MUST analyze the returned documentation sections (especially the use_cases field) and then use the get-documentation tool to fetch ALL documentation sections that are relevant for the user's task.
+This repository is public.
 
-### 3. svelte-autofixer
+- Never commit tokens, passwords, hostnames, LAN or tailnet IPs, `*.ts.net` names, email addresses, usernames or calendar URLs, in code, tests, fixtures, docs or commit messages. Use `example.com` placeholders.
+- All configuration comes from env. Add every new variable to `.env.example` (placeholder value) and the README table.
+- Server responses must never contain tokens, upstream URLs or raw upstream bodies. Upstream failures become a `ServiceError` with a fixed message, or a generic message unless `DASHBOARD_DEBUG_ERRORS=true`.
+- Do not print secrets in logs or tool output.
+- Screenshots for pull requests use mock data or blur personal data, and are not committed.
 
-Analyzes Svelte code and returns issues and suggestions.
-You MUST use this tool whenever writing Svelte code before sending it to the user. Keep calling it until no issues or suggestions are returned.
+## CI
 
-### 4. playground-link
+- GitHub Actions jobs run on `blacksmith-2vcpu-ubuntu-2404`. Never `ubuntu-latest` or macOS runners.
+- There is no deploy workflow: Coolify builds with Nixpacks (`nixpacks.toml`) when `main` changes.
 
-Generates a Svelte Playground link with the provided code.
-After completing the code, ask the user if they want a playground link. Only call this tool after user confirmation and NEVER if code was written to files in their project.
+## Style
+
+- TypeScript strict, ES modules, single quotes, semicolons, two-space indent (`.editorconfig`).
+- Explicit return types on exported functions; no `any`.
+- Imports: packages, then `@/` aliases, then relative paths.
+- Tailwind utilities first; theme colours are CSS variables in `src/index.css` (`.dark` for dark mode).
