@@ -1,15 +1,17 @@
 # start: in progress (2026-12-19)
 
-## Stack ready for Thomas's review (verified on GitHub 19 Dec, read-only check): all CLEAN, CI green, no workflow files, `evidence` artifact commit_oid = head on each.
-- PR #34 (#32 card model) base main, head ea0fda2, 50 files. PR #35 (#33 settings) base feat/card-model, head f4e52a9, 61 files, 185 tests; covers #11 (left open for Thomas). PR #42 (WINNING design: Astra Tokyo flavour, with Thomas's changes: no title/updated-at, icon buttons, no skyline lights, cool white light mode) DRAFT, base feat/settings, head 20d6c6e, 15 files, includes the latest feat/settings. Merge order #34 -> #35 -> #42 (retarget each base to main as the previous merges; GitHub retargets automatically when the base branch is merged and deleted... auto-delete is OFF, so retarget by hand with `gh pr edit --base main`). #42 is a draft: mark ready for review when Thomas approves.
+## #42 follow-up (Thomas, 19 Dec): "keep the lights on the dark (night) for the city scape": lit windows come back in DARK mode only; light mode keeps plain silhouettes. Sent to the #42 thread (mcp:9736da30, run 3): restore lights in dark only, reduced-motion respected, re-take screenshots, re-publish `evidence` for the new head, update the description, CI green. When it reports: verify #42 on GitHub (CI, artifact commit_oid = head, no workflow files) with a read-only check and tell Endministrator. Previous head 20d6c6e.
+
+## Stack ready for Thomas's review (verified on GitHub 19 Dec): all CLEAN, CI green, no workflow files, `evidence` artifact commit_oid = head on each.
+- PR #34 (#32 card model) base main, head ea0fda2, 50 files. PR #35 (#33 settings) base feat/card-model, head f4e52a9, 61 files, 185 tests; covers #11 (left open for Thomas). PR #42 (WINNING design: Astra Tokyo flavour; Thomas's changes: no title/updated-at, icon buttons, cool white light mode, lights only in dark) DRAFT, base feat/settings. Merge order #34 -> #35 -> #42 (retarget each base to main by hand with `gh pr edit --base main` as the previous merges; auto-delete is OFF). #42 is a draft: mark ready when Thomas approves.
 - Other design PRs #36-#41, #43 CLOSED (branches kept). Issue #30 body updated.
-- Merging is Thomas's call (he hasn't said I may merge #34/#35/#42). ASK: "may I merge #34, #35, #42 in that order once you've looked?"
+- Merging is Thomas's call (he hasn't said I may merge #34/#35/#42). Asked via Endministrator; answer pending.
 - After #34/#35 merge: Perlica confirms deploy + /api/settings writable:true (DATA_DIR=/app/data volume in place). Tabs open on the current production build need one manual reload after #34 goes live.
 - After #42 merges: mobile pass (#4) on the winning design; then #28 ai-dashboard card when wanted.
-- PAUSED design threads (Fable Tokyo mcp:17f7156e local 6da9ba2; Fable widgets mcp:c99d24fd local 016e592; Astra retro mcp:c981dd43 local 0a3986a): NOT to be resumed (losing designs). Their worktrees have UNPUSHED local commits: don't delete them without asking Thomas.
-- HOLD v2 (miina overloaded) may still be in force: at most ONE active thread at a time.
+- PAUSED design threads (Fable Tokyo mcp:17f7156e local 6da9ba2; Fable widgets mcp:c99d24fd local 016e592; Astra retro mcp:c981dd43 local 0a3986a): NOT to be resumed. Their worktrees have UNPUSHED local commits: don't delete them without asking Thomas (question pending).
+- HOLD v2 (miina overloaded) may still be in force: at most ONE active thread at a time (only the #42 thread now).
 
-## Pending questions for Thomas: may I merge #34, #35, #42 in that order? What to do with the three unfinished designs' worktrees (delete or keep)? WaniKani token (403) and Fastmail env in Coolify; whether to rewrite git history to scrub the live hostname that EARLIER VERSIONS of these notes contained (notes are clean now; history keeps it; page is tailnet-only).
+## Pending questions for Thomas (sent): may I merge #34, #35, #42 in that order? What to do with the three unfinished designs' worktrees? WaniKani token (403) and Fastmail env in Coolify; whether to rewrite git history to scrub the live hostname that EARLIER VERSIONS of these notes contained (notes are clean now; history keeps it; page is tailnet-only).
 
 ## Other facts
 - PR #31 MERGED (c9e1a59); the Coolify card works live. WaniKani token rejected (403), Fastmail env not set (Thomas's).
