@@ -167,6 +167,61 @@ describe('createRegistry', () => {
     await expect(registry.load('a', { env })).resolves.toMatchObject({ payload: { status: 'error', message: 'a is unavailable.' } });
   });
 
+  it('falls back to the defaults when options.parse throws, also in loadAll', async () => {
+    const fetchCard = vi.fn(async (context: { options: unknown }) => ({ status: 'ready', options: context.options }));
+    const registry = createRegistry([
+      serverCard('a', {
+        fetch: fetchCard,
+        options: {
+          defaults: () => ({ days: 7 }),
+          parse: () => {
+            throw new Error('bad options');
+          }
+        }
+      }),
+      serverCard('b')
+    ]);
+
+    await expect(registry.load('a', { env, options: { a: { days: 3 } } })).resolves.toMatchObject({ payload: { options: { days: 7 } } });
+    await expect(registry.loadAll({ env, options: { a: { days: 3 } } })).resolves.toMatchObject({
+      a: { status: 'ready', options: { days: 7 } },
+      b: { status: 'ready', value: 'b' }
+    });
+  });
+
+  it('gives the fallback instead of rejecting when options.defaults throws', async () => {
+    const registry = createRegistry([
+      serverCard('a', {
+        options: {
+          defaults: () => {
+            throw new Error('bad env');
+          },
+          parse: () => ({})
+        }
+      }),
+      serverCard('b')
+    ]);
+
+    await expect(registry.loadAll({ env })).resolves.toMatchObject({ a: { status: 'error', value: null }, b: { status: 'ready' } });
+  });
+
+  it('canonicalises the time zone and drops invalid ones', async () => {
+    const fetchCard = vi.fn(async (context: { timeZone?: string }) => ({ status: 'ready', zone: context.timeZone }));
+    const registry = createRegistry([
+      serverCard('tz', { fetch: fetchCard, cache: { ttlMs: 60_000, staleMs: 0 }, varyByTimeZone: true })
+    ]);
+
+    await registry.load('tz', { env, timeZone: 'Europe/London' });
+    await expect(registry.load('tz', { env, timeZone: 'europe/london' })).resolves.toMatchObject({ payload: { zone: 'Europe/London' } });
+    expect(fetchCard).toHaveBeenCalledTimes(1);
+
+    // Junk zones all share the "no zone" entry: one upstream call, not one per value.
+    for (const junk of ['Not/AZone', 'x'.repeat(500), '../etc', '']) {
+      await expect(registry.load('tz', { env, timeZone: junk })).resolves.toMatchObject({ payload: { zone: undefined } });
+    }
+    expect(fetchCard).toHaveBeenCalledTimes(2);
+  });
+
   it('one failing card does not affect the others in loadAll', async () => {
     const registry = createRegistry([
       serverCard('ok'),

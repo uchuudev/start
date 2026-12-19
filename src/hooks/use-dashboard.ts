@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { checkBuild } from '@/lib/build-id';
 import type { CardInfo, CardPayloads, CardsResponse, DataCardId } from '@/types/cards';
 
 type DashboardData = Partial<CardPayloads> & {
@@ -28,6 +29,7 @@ export const useCardCatalog = (): CardCatalogState => {
   const reload = useCallback(async (): Promise<void> => {
     try {
       const response = await fetch('/api/cards', { headers: { Accept: 'application/json' } });
+      checkBuild(response);
       if (!response.ok) {
         throw new Error(`cards request failed with ${response.status}`);
       }
@@ -61,6 +63,7 @@ const fetchCard = async <K extends DataCardId>(id: K): Promise<CardPayloads[K]> 
       ...(timeZone ? { 'X-Time-Zone': timeZone } : {})
     }
   });
+  checkBuild(response);
 
   if (!response.ok) {
     throw new Error(`${id} request failed with ${response.status}`);

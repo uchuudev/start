@@ -108,7 +108,11 @@ const toCollection = (payload: unknown): Record<string, unknown>[] => {
   return collection.filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null);
 };
 
-const requestCoolify = async (config: CoolifyConfig, resource: 'applications' | 'services'): Promise<unknown> => {
+const requestCoolify = async (
+  config: CoolifyConfig,
+  resource: 'applications' | 'services',
+  signal?: AbortSignal
+): Promise<unknown> => {
   const url = new URL(`${config.baseUrl}/${resource}`);
   if (config.tag) {
     url.searchParams.set('tag', config.tag);
@@ -117,9 +121,9 @@ const requestCoolify = async (config: CoolifyConfig, resource: 'applications' | 
   let response: Response;
   try {
     response = await withTimeout(
-      (signal) =>
+      (requestSignal) =>
         fetch(url, {
-          signal,
+          signal: requestSignal,
           // A redirect (for example http -> https) would make fetch drop the Authorization header,
           // which Coolify then reports as a confusing 401. Surface it instead of following it.
           redirect: 'manual',
@@ -128,7 +132,8 @@ const requestCoolify = async (config: CoolifyConfig, resource: 'applications' | 
             Accept: 'application/json'
           }
         }),
-      config.timeoutMs
+      config.timeoutMs,
+      signal
     );
   } catch (error) {
     if (error instanceof Error && /timed out/.test(error.message)) {
@@ -198,12 +203,12 @@ export const hideCoolifyApps = (apps: CoolifyApp[], hidden: readonly string[]): 
 };
 
 /** Lists applications (and services) from Coolify. Throws a `ServiceError` on failure. */
-export const loadCoolify = async (config: CoolifyConfig): Promise<CoolifySection> => {
+export const loadCoolify = async (config: CoolifyConfig, signal?: AbortSignal): Promise<CoolifySection> => {
   const [applications, services] = await Promise.all([
-    requestCoolify(config, 'applications').then(toCollection),
+    requestCoolify(config, 'applications', signal).then(toCollection),
     // Services are optional: older Coolify versions or tokens without access should not hide applications.
     config.includeServices
-      ? requestCoolify(config, 'services')
+      ? requestCoolify(config, 'services', signal)
           .then(toCollection)
           .catch((error: unknown) => {
             console.warn(`Coolify services skipped: ${error instanceof Error ? error.message : 'unknown error'}`);

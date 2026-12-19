@@ -1,5 +1,6 @@
 import type { CardInfo, CardsResponse, DashboardPayload } from '../src/types/cards';
 
+import { buildId } from './build-id';
 import { cards } from './cards';
 import type { CardLoadResult, Registry } from './cards/registry';
 import type { CardEnv } from './services/shared';
@@ -11,6 +12,7 @@ import type { CardEnv } from './services/shared';
 
 /** `GET /api/cards`: every card with its title and whether it is configured. No env values. */
 export const listCards = (env: CardEnv = process.env, registry: Registry<CardInfo['id']> = cards): CardsResponse => ({
+  buildId,
   cards: registry.list(env)
 });
 
@@ -20,6 +22,7 @@ export const getDashboard = async (
   env: CardEnv = process.env,
   registry: Registry<CardInfo['id']> = cards
 ): Promise<DashboardPayload> => ({
+  buildId,
   generatedAt: new Date().toISOString(),
   // The registry only returns payloads typed by each card's definition.
   cards: (await registry.loadAll({ env, timeZone })) as DashboardPayload['cards']

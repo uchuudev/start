@@ -67,11 +67,14 @@ export type CardInfo = {
 };
 
 export type CardsResponse = {
+  /** Changes on every deploy; the browser reloads once when it sees a new one (`src/lib/build-id.ts`). */
+  buildId: string;
   cards: CardInfo[];
 };
 
 /** `GET /api/dashboard`: every configured server card, keyed by id. */
 export type DashboardPayload = {
+  buildId: string;
   generatedAt: string;
   cards: Partial<CardPayloads>;
 };

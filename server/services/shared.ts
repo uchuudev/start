@@ -54,6 +54,24 @@ export const getEnvNumber = (name: string, fallback: number, env: CardEnv): numb
   return Number.isFinite(parsed) ? parsed : fallback;
 };
 
+/**
+ * The canonical IANA name of `value` (`europe/london` gives `Europe/London`), or `undefined` when it
+ * is missing, too long or not a zone this runtime knows. Used for the `X-Time-Zone` header, so junk
+ * values cannot create cache entries or upstream calls of their own.
+ */
+export const canonicalTimeZone = (value: string | undefined): string | undefined => {
+  const trimmed = value?.trim();
+  if (!trimmed || trimmed.length > 64) {
+    return undefined;
+  }
+
+  try {
+    return new Intl.DateTimeFormat(undefined, { timeZone: trimmed }).resolvedOptions().timeZone;
+  } catch {
+    return undefined;
+  }
+};
+
 /** Thrown by `withTimeout`. The message is generic, so it is safe to show. */
 export class TimeoutError extends Error {
   constructor(timeoutMs: number) {
@@ -62,18 +80,29 @@ export class TimeoutError extends Error {
   }
 }
 
+/**
+ * Runs `run` with a signal that is aborted after `timeoutMs`, or as soon as `parent` aborts (for
+ * example the card's own timeout in the registry), so upstream requests are cancelled too.
+ */
 export const withTimeout = async <T>(
   run: (signal: AbortSignal) => Promise<T>,
-  timeoutMs = 8_000
+  timeoutMs = 8_000,
+  parent?: AbortSignal
 ): Promise<T> => {
   const controller = new AbortController();
   let timeout: ReturnType<typeof setTimeout> | undefined;
+  const onParentAbort = (): void => controller.abort(parent?.reason);
   const deadline = new Promise<never>((_, reject) => {
     timeout = setTimeout(() => {
       controller.abort();
       reject(new TimeoutError(timeoutMs));
     }, timeoutMs);
+    if (parent?.aborted) {
+      onParentAbort();
+      reject(new TimeoutError(timeoutMs));
+    }
   });
+  parent?.addEventListener('abort', onParentAbort, { once: true });
 
   try {
     return await Promise.race([run(controller.signal), deadline]);
@@ -81,6 +110,7 @@ export const withTimeout = async <T>(
     if (timeout) {
       clearTimeout(timeout);
     }
+    parent?.removeEventListener('abort', onParentAbort);
   }
 };
 

@@ -20,12 +20,12 @@ export const calendarCard: ServerCardDefinition<'calendar'> = {
       };
     }
   },
-  fetch: async ({ env, options, timeZone }) => {
+  fetch: async ({ env, options, timeZone, signal }) => {
     const config = calendarConfig(env);
     if (!config) {
       throw new ServiceError('The calendar is not configured.');
     }
-    return loadCalendar(config, options, timeZone);
+    return loadCalendar(config, options, timeZone, signal);
   },
   fallback: (meta) => ({ ...meta, events: [] }),
   errorMessage: 'Fastmail calendar is unavailable.',

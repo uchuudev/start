@@ -1,11 +1,13 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import { getDashboard, getDashboardCard, listCards } from './api';
+import { buildId, buildIdHeader } from './build-id';
 import { setSecurityHeaders } from './headers';
+import { canonicalTimeZone } from './services/shared';
 
 const getRequestTimeZone = (request: IncomingMessage): string | undefined => {
   const value = request.headers['x-time-zone'];
-  return Array.isArray(value) ? value[0] : value;
+  return canonicalTimeZone(Array.isArray(value) ? value[0] : value);
 };
 
 const notFoundMessages = {
@@ -19,6 +21,8 @@ const sendJson = (response: ServerResponse, statusCode: number, payload: unknown
   setSecurityHeaders(response);
   response.setHeader('Content-Type', 'application/json; charset=utf-8');
   response.setHeader('Cache-Control', 'no-store');
+  // Lets an open tab notice a deploy (even on a 404 for a card id that no longer exists).
+  response.setHeader(buildIdHeader, buildId);
   response.end(JSON.stringify(payload));
 };
 
