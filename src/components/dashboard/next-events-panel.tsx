@@ -8,7 +8,7 @@ import type { CalendarEvent } from '@/types/dashboard';
 type NextEventsPanelProps = CardProps<'calendar'>;
 
 const EventRow = ({ event }: { event: CalendarEvent }): React.JSX.Element => (
-  <div className="rounded-md border bg-background p-3">
+  <div className="border-b pb-3 last:border-0 last:pb-0">
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
         <p className="truncate text-sm font-bold">{event.title}</p>
@@ -28,7 +28,7 @@ export const NextEventsPanel = ({ data: calendar }: NextEventsPanelProps): React
     <CardHeader>
       <div className="flex items-start justify-between gap-4">
         <div>
-          <CardTitle>Next Events</CardTitle>
+          <CardTitle>Next Events <span lang="ja">予定</span></CardTitle>
           <CardDescription>Upcoming calendar events</CardDescription>
         </div>
       </div>
@@ -37,7 +37,7 @@ export const NextEventsPanel = ({ data: calendar }: NextEventsPanelProps): React
       {calendar?.events.length ? (
         calendar.events.map((event) => <EventRow key={event.id} event={event} />)
       ) : (
-        <PanelMessage message={calendar?.message ?? 'No upcoming events returned.'} />
+        <PanelMessage message={calendar?.message ?? (calendar ? 'No upcoming events.' : 'Loading events…')} />
       )}
     </CardContent>
   </Card>

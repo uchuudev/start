@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { useCardCatalog, useDashboard } from '@/hooks/use-dashboard';
 import { useSettings } from '@/hooks/use-settings';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDateTime } from '@/lib/format';
 import { cardOptionsById, resolveCardOptions, visibleCardIds } from '@/settings';
 import type { CardId, CardOptions, ClientCardId, DataCardId } from '@/types/cards';
 
@@ -46,14 +45,14 @@ export default function App(): React.JSX.Element {
   };
 
   return (
-    <main className="dashboard-grid min-h-screen">
-      <div className="fixed right-4 top-4 z-20 flex flex-wrap items-center justify-end gap-2 sm:right-6">
-        <div className="hidden rounded-md border bg-card/95 px-3 py-2 font-mono text-xs text-muted-foreground panel-shadow sm:block">
-          {data.generatedAt ? `Updated ${formatDateTime(data.generatedAt)}` : 'Waiting for data'}
-        </div>
+    <main className="mx-auto min-h-screen max-w-[1220px] px-4 pb-8 sm:px-7">
+      <header className="relative z-20 flex items-center justify-end gap-1 py-2 sm:py-3">
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
+          size="icon"
+          aria-label="Refresh"
+          title="Refresh"
           onClick={() => {
             if (catalog.error) {
               void catalog.reload();
@@ -62,24 +61,23 @@ export default function App(): React.JSX.Element {
             void refresh();
           }}
           disabled={loading}
-          className="bg-card/95 panel-shadow"
+          className="h-11 w-11 text-muted-foreground hover:text-primary"
         >
           <RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} aria-hidden="true" />
-          Refresh
         </Button>
         <SettingsPanel theme={theme} onThemeChange={setTheme} controller={settings} cards={cards} />
-      </div>
+      </header>
 
-      <div className="flex w-full flex-col gap-5 px-4 py-5 pt-20 sm:px-6 lg:px-8">
+      <div className="flex w-full flex-col gap-5">
         {shownError ? (
           <header>
             <p className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm">{shownError}</p>
           </header>
         ) : null}
 
-        <div className="dashboard-masonry">
+        <div className="panels">
           {shown.map((id) => (
-            <div key={id} className="contents" data-card={id}>
+            <div key={id} data-card={id}>
               <CardView id={id} data={data} options={clientOptions(id)} />
             </div>
           ))}

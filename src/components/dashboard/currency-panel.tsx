@@ -20,7 +20,7 @@ export const CurrencyPanel = ({ data: currency }: CurrencyPanelProps): React.JSX
       <CardHeader>
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <CardTitle>Currency</CardTitle>
+            <CardTitle>Currency <span lang="ja">為替</span></CardTitle>
             {getRateDate(currency?.message) ? (
               <span className="font-mono text-xs font-semibold text-muted-foreground">{getRateDate(currency?.message)}</span>
             ) : null}
@@ -28,16 +28,16 @@ export const CurrencyPanel = ({ data: currency }: CurrencyPanelProps): React.JSX
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="rounded-md border bg-background p-4">
+        <div className="rounded-md bg-muted/60 p-3">
           <p className="font-mono text-xs font-semibold uppercase text-muted-foreground">Base</p>
           <p className="mt-1 text-3xl font-extrabold">{currency?.base.amount ?? '…'}</p>
         </div>
 
-        {currency?.status === 'error' || (currency && !rates.length) ? <PanelMessage message={currency.message} /> : null}
+        {currency?.status === 'error' || (currency && !rates.length) ? <PanelMessage message={currency.message ?? 'No rates available.'} /> : null}
 
         <div className="grid gap-2">
           {rates.map((rate) => (
-            <div key={rate.currency} className="flex items-center justify-between rounded-md border bg-muted/35 px-3 py-2">
+            <div key={rate.currency} className="flex items-center justify-between border-b px-1 py-3 last:border-0">
               <span className="font-mono text-sm font-semibold">{rate.currency}</span>
               <span className="text-lg font-bold">{rate.amount}</span>
             </div>

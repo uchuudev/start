@@ -45,7 +45,7 @@ const AppRow = ({ app }: { app: CoolifyApp }): React.JSX.Element => {
   );
 
   return (
-    <div className="flex items-center justify-between gap-3 rounded-md border bg-background p-3" data-state={app.state}>
+    <div className="flex items-center justify-between gap-3 border-b pb-3 last:border-0 last:pb-0" data-state={app.state}>
       {app.url ? (
         <a href={app.url} className="min-w-0 flex-1 hover:underline" target="_blank" rel="noreferrer">
           {content}
@@ -80,7 +80,7 @@ export const CoolifyPanel = ({ data: coolify }: CoolifyPanelProps): React.JSX.El
       <CardHeader>
         <div className="flex items-start justify-between gap-4">
           <div>
-            <CardTitle>Coolify</CardTitle>
+            <CardTitle>Coolify <span lang="ja">稼働状況</span></CardTitle>
             <CardDescription>{summary(apps)}</CardDescription>
           </div>
         </div>

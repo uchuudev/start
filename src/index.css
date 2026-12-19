@@ -1,59 +1,61 @@
-@import url("https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: oklch(0.965 0.006 145);
-  --foreground: oklch(0.145 0.005 145);
-  --card: oklch(0.995 0.002 145);
-  --card-foreground: oklch(0.145 0.005 145);
-  --popover: oklch(0.995 0.002 145);
-  --popover-foreground: oklch(0.145 0.005 145);
-  --primary: oklch(0.47 0.145 155);
-  --primary-foreground: oklch(0.985 0.004 145);
-  --secondary: oklch(0.90 0.018 95);
-  --secondary-foreground: oklch(0.18 0.015 145);
-  --muted: oklch(0.925 0.006 145);
-  --muted-foreground: oklch(0.43 0.012 145);
-  --accent: oklch(0.69 0.17 38);
-  --accent-foreground: oklch(0.145 0.005 145);
-  --destructive: oklch(0.58 0.19 24);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.82 0.009 145);
-  --input: oklch(0.87 0.006 145);
-  --ring: oklch(0.47 0.145 155);
-  --chart-1: oklch(0.47 0.145 155);
-  --chart-2: oklch(0.58 0.17 255);
-  --chart-3: oklch(0.62 0.18 24);
-  --chart-4: oklch(0.69 0.17 78);
-  --chart-5: oklch(0.52 0.12 315);
-  --radius: 0.5rem;
-  --font-sans: "Archivo", "Aptos", sans-serif;
-  --font-mono: "IBM Plex Mono", "Cascadia Code", monospace;
+  --background: #f5f7fa;
+  --foreground: #242c38;
+  --card: #ffffff;
+  --muted: #e9edf3;
+  --muted-foreground: #566173;
+  --primary: #176760;
+  --primary-foreground: #fff;
+  --accent: #edb65e;
+  --destructive: #af3325;
+  --border: #dbe1e9;
+  --sky: #e2eaf5;
+  --sun: #ed6041;
+  --mountain: #8597ab;
+  --far: #526579;
+  --near: #25364a;
+  --tower: #ba3825;
+  --radius: 0.75rem;
+  --font-sans: 'Aptos', 'Segoe UI', 'Helvetica Neue', sans-serif;
+  --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
 }
 
 .dark {
-  --background: oklch(0.145 0.006 145);
-  --foreground: oklch(0.94 0.006 145);
-  --card: oklch(0.19 0.009 145);
-  --card-foreground: oklch(0.94 0.006 145);
-  --popover: oklch(0.18 0.009 145);
-  --popover-foreground: oklch(0.94 0.006 145);
-  --primary: oklch(0.68 0.16 155);
-  --primary-foreground: oklch(0.12 0.006 145);
-  --secondary: oklch(0.27 0.018 95);
-  --secondary-foreground: oklch(0.90 0.008 145);
-  --muted: oklch(0.25 0.006 145);
-  --muted-foreground: oklch(0.70 0.012 145);
-  --accent: oklch(0.75 0.17 78);
-  --accent-foreground: oklch(0.12 0.006 145);
-  --destructive: oklch(0.64 0.19 24);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.34 0.012 145);
-  --input: oklch(0.30 0.012 145);
-  --ring: oklch(0.68 0.16 155);
+  color-scheme: dark;
+  --background: #101322;
+  --foreground: #fff3e5;
+  --card: #1b2034;
+  --muted: #303750;
+  --muted-foreground: #b6bed4;
+  --primary: #74dece;
+  --primary-foreground: #10232a;
+  --accent: #ffc368;
+  --destructive: #f98594;
+  --border: #353d59;
+  --sky: #27284b;
+  --sun: #ff8992;
+  --mountain: #686699;
+  --far: #414471;
+  --near: #151932;
+  --tower: #ff8693;
+  --window: #ffcc86;
+}
+
+:root, .dark {
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --accent-foreground: #241b16;
+  --destructive-foreground: var(--background);
+  --input: var(--border);
+  --ring: var(--primary);
 }
 
 @theme inline {
@@ -109,34 +111,90 @@
   }
 }
 
-@layer utilities {
-  .dashboard-grid {
-    background-image:
-      linear-gradient(to right, oklch(0.78 0.01 145 / 0.35) 1px, transparent 1px),
-      linear-gradient(to bottom, oklch(0.78 0.01 145 / 0.35) 1px, transparent 1px);
-    background-size: 44px 44px;
-  }
+:lang(ja) {
+  font-family: 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Noto Sans CJK JP', 'Meiryo', sans-serif;
+}
 
-  .dark .dashboard-grid {
-    background-image:
-      linear-gradient(to right, oklch(0.32 0.01 145 / 0.35) 1px, transparent 1px),
-      linear-gradient(to bottom, oklch(0.32 0.01 145 / 0.35) 1px, transparent 1px);
-  }
+.panels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
 
-  .panel-shadow {
-    box-shadow: 0 24px 60px -34px oklch(0.16 0.02 145 / 0.42);
-  }
+[data-card] {
+  min-width: 0;
+  flex: 1 1 330px;
+  overflow-wrap: anywhere;
+}
 
-  .dashboard-masonry {
-    column-gap: 1rem;
-    column-width: 26rem;
-  }
+[data-card="time"] { flex-basis: 100%; }
+.dashboard-tile { height: 100%; }
+.panel-shadow { box-shadow: 0 3px 6px #16283e08; }
+[role="dialog"] { box-shadow: 0 14px 60px #08091745; }
 
-  .dashboard-tile {
-    break-inside: avoid;
-    display: inline-block;
-    margin-bottom: 1rem;
-    vertical-align: top;
-    width: 100%;
+.panels span:lang(ja) {
+  display: inline-block;
+  margin-left: 8px;
+  color: var(--tower);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  vertical-align: middle;
+}
+
+.clocks {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 28px 40%;
+  padding: 38px 2%;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: linear-gradient(95deg, var(--card), var(--sky) 48%, var(--card));
+  text-align: center;
+}
+
+.tokyo {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(47%, 500px);
+  mask-image: linear-gradient(to right, transparent, black 14% 86%, transparent);
+}
+
+.dark .tokyo circle { filter: drop-shadow(0 0 14px #ff657c88); }
+
+.digits {
+  font-size: clamp(42px, 5vw, 72px);
+  font-weight: 500;
+  line-height: 1.22;
+  letter-spacing: -0.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+.digits small {
+  color: var(--tower);
+  font-size: 0.46em;
+  letter-spacing: -0.04em;
+}
+
+@media (max-width: 760px) {
+  .clocks {
+    padding: 24px 10px min(39vw, 174px);
+    gap: 20px 8px;
+  }
+  .tokyo { width: min(100%, 435px); }
+  .digits { font-size: clamp(32px, 10vw, 50px); }
+  .clock p:last-child { font-size: 12px; }
+}
+
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }
