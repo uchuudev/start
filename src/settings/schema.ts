@@ -33,6 +33,8 @@ export type SettingsDocument = {
 export const maxSettingsBytes = 64 * 1024;
 /** Upper bound for `cards` entries, known and unknown together. */
 export const maxCardEntries = 100;
+/** How deeply the options of a card this build does not know may nest (objects and lists). */
+export const maxUnknownOptionsDepth = 8;
 /** What a card id may look like (also for ids this build does not know). */
 export const cardIdPattern = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
@@ -54,13 +56,15 @@ export type SettingsStorageStatus = {
   writable: boolean;
   /** True when a settings file exists (false: defaults, nothing saved yet). */
   persisted: boolean;
-  /** True when the settings file was unreadable; it was kept as `settings.json.bak` and defaults are used. */
+  /** True when the settings file was unreadable; it was kept as `settings.json.<time>.bak` and defaults are used. */
   recovered: boolean;
 };
 
 /** Error response of `/api/settings`. */
 export type SettingsErrorResponse = {
   error: string;
-  /** Present on `503`: the server cannot save (`DATA_DIR` not writable). */
+  /** Present on `503` (the server cannot save: `DATA_DIR` not writable) and `409`. */
   storage?: SettingsStorageStatus;
+  /** Present on `409` (the settings changed since the `If-Match` ETag): the current document. */
+  settings?: SettingsDocument;
 };

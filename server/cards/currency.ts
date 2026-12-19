@@ -18,7 +18,7 @@ export const currencyCard: ServerCardDefinition<'currency'> = {
       return { base, symbols: symbols.filter((code) => code !== base) };
     }
   },
-  fetch: ({ options }) => loadCurrency(options),
+  fetch: ({ options, signal }) => loadCurrency(options, signal),
   fallback: (meta, { options }) => ({ ...meta, base: baseCurrency(options.base), rates: [] }),
   errorMessage: 'Currency rates are unavailable.',
   timeoutMs: 8_000,

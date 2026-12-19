@@ -1,21 +1,41 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import * as nodeFs from 'node:fs/promises';
 import path from 'node:path';
 
 import { defaultSettings, maxSettingsBytes, normalizeSettings, readSettings, type SettingsDocument, type SettingsResponse } from '../../src/settings';
 
 /** The file operations the store uses; tests pass a wrapper to simulate failures. */
-export type SettingsFileSystem = Pick<typeof nodeFs, 'access' | 'mkdir' | 'open' | 'readFile' | 'rename' | 'rm'>;
+export type SettingsFileSystem = Pick<typeof nodeFs, 'access' | 'mkdir' | 'open' | 'readdir' | 'readFile' | 'rename' | 'rm'>;
 
 export type SettingsStore = {
   /** The current settings and storage status. Never rejects: a missing or broken file gives defaults. */
   read: () => Promise<SettingsResponse>;
   /**
    * Saves a validated document (call `validateSettings` first). Writes are serialised and atomic
-   * (temp file, fsync, rename). Rejects with `SettingsStorageError` when `dataDir` is not writable.
+   * (temp file, fsync, rename). Rejects with `SettingsStorageError` when `dataDir` is not writable,
+   * and with `SettingsConflictError` when `ifMatch` is given and is not the current ETag.
    */
-  write: (settings: SettingsDocument) => Promise<SettingsResponse>;
+  write: (settings: SettingsDocument, options?: { ifMatch?: string }) => Promise<SettingsResponse>;
 };
+
+/** The ETag of a settings document: a hash of its JSON, quoted. */
+export const settingsEtag = (settings: SettingsDocument): string =>
+  `"${createHash('sha256').update(JSON.stringify(settings)).digest('base64url').slice(0, 27)}"`;
+
+/** True when an `If-Match` value (`*`, one ETag or a list, weak or strong) matches `etag`. */
+export const etagMatches = (ifMatch: string, etag: string): boolean =>
+  ifMatch
+    .split(',')
+    .map((value) => value.trim().replace(/^W\//, ''))
+    .some((value) => value === '*' || value === etag);
+
+/** The settings changed since the ETag the client sent. Carries the current settings. */
+export class SettingsConflictError extends Error {
+  constructor(readonly current: SettingsResponse) {
+    super('Settings changed on another device.');
+    this.name = 'SettingsConflictError';
+  }
+}
 
 /** Saving failed because the data directory cannot be written. The message is safe to show. */
 export class SettingsStorageError extends Error {
@@ -33,6 +53,9 @@ type State = {
 };
 
 export const settingsFileName = 'settings.json';
+/** How many backups of unreadable settings files are kept (`settings.json.<time>.bak`). */
+export const maxSettingsBackups = 5;
+const backupPattern = /^settings\.json\..+\.bak$/;
 
 const errorCode = (error: unknown): string | undefined =>
   typeof error === 'object' && error !== null && 'code' in error ? String((error as { code: unknown }).code) : undefined;
@@ -59,11 +82,19 @@ export const createSettingsStore = ({
     }
   };
 
-  /** Moves an unreadable file aside so the next save does not overwrite the only copy. */
+  /**
+   * Moves an unreadable file aside (`settings.json.<time>.bak`) so the next save does not overwrite
+   * the only copy, and keeps only the newest `maxSettingsBackups` backups.
+   */
   const keepBadFile = async (reason: string): Promise<void> => {
-    console.warn(`Settings file is unreadable (${reason}); using defaults and keeping it as ${settingsFileName}.bak`);
+    const backup = `${settingsFileName}.${new Date().toISOString().replace(/[:.]/g, '-')}.bak`;
+    console.warn(`Settings file is unreadable (${reason}); using defaults and keeping it as ${backup}`);
     try {
-      await fs.rename(file, `${file}.bak`);
+      await fs.rename(file, path.join(dataDir, backup));
+      const backups = (await fs.readdir(dataDir)).filter((name) => backupPattern.test(name)).sort();
+      for (const old of backups.slice(0, -maxSettingsBackups)) {
+        await fs.rm(path.join(dataDir, old), { force: true });
+      }
     } catch (error) {
       console.warn(`Could not keep the unreadable settings file: ${errorCode(error) ?? 'unknown error'}`);
     }
@@ -86,6 +117,7 @@ export const createSettingsStore = ({
       reason = 'too large';
     } else {
       try {
+        // `readSettings` rejects deep nesting before anything recursive runs on it.
         const result = readSettings(JSON.parse(text));
         if (result.ok) {
           return { settings: result.settings, persisted: true, recovered: false, writable };
@@ -110,8 +142,11 @@ export const createSettingsStore = ({
     storage: { writable, persisted, recovered }
   });
 
-  const save = async (settings: SettingsDocument): Promise<SettingsResponse> => {
+  const save = async (settings: SettingsDocument, ifMatch: string | undefined): Promise<SettingsResponse> => {
     const previous = await current();
+    if (ifMatch !== undefined && !etagMatches(ifMatch, settingsEtag(previous.settings))) {
+      throw new SettingsConflictError(toResponse(previous));
+    }
     const next = normalizeSettings(settings);
     const temp = path.join(dataDir, `.${settingsFileName}.${randomUUID()}.tmp`);
 
@@ -139,8 +174,9 @@ export const createSettingsStore = ({
 
   return {
     read: async () => toResponse(await current()),
-    write: (settings) => {
-      const run = queue.then(() => save(settings));
+    write: (settings, options = {}) => {
+      // The ETag check runs inside the queue, so it sees every earlier write.
+      const run = queue.then(() => save(settings, options.ifMatch));
       queue = run.catch(() => undefined);
       return run;
     }

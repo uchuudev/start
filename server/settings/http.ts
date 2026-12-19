@@ -1,7 +1,8 @@
 import type { IncomingHttpHeaders, IncomingMessage } from 'node:http';
 
 import { maxSettingsBytes, validateSettings, type SettingsErrorResponse, type SettingsResponse } from '../../src/settings';
-import { SettingsStorageError, type SettingsStore } from './store';
+import { getEnv, type CardEnv } from '../services/shared';
+import { SettingsConflictError, settingsEtag, SettingsStorageError, type SettingsStore } from './store';
 
 export type HttpResult = { status: number; body: SettingsResponse | SettingsErrorResponse; headers?: Record<string, string> };
 
@@ -10,15 +11,40 @@ const header = (headers: IncomingHttpHeaders, name: string): string | undefined 
   return Array.isArray(value) ? value[0] : value;
 };
 
+/** `ALLOWED_HOSTS`: host names (optionally with `:port`) that may change settings, lower case; `undefined` when unset. */
+export const parseAllowedHosts = (env: CardEnv): string[] | undefined => {
+  const hosts = (getEnv('ALLOWED_HOSTS', env) ?? '')
+    .split(',')
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+  return hosts.length ? hosts : undefined;
+};
+
+/** True when `host` (a `Host` header) is in the list; an entry without a port matches any port. */
+export const isAllowedHost = (host: string | undefined, allowedHosts: readonly string[]): boolean => {
+  const value = host?.trim().toLowerCase();
+  if (!value) {
+    return false;
+  }
+  const name = value.replace(/:\d+$/, '');
+  return allowedHosts.some((entry) => entry === value || (!/:\d+$/.test(entry) && entry === name));
+};
+
 /**
  * Guards for requests that change settings. The API has no authentication (it is meant for a
  * LAN or tailnet), so these only stop other web sites from writing through a visitor's browser:
  * the body must be JSON (`Content-Type: application/json`, which browsers cannot send cross-site
  * without a preflight that this server never answers), and a browser's `Sec-Fetch-Site` and
  * `Origin` must match the host the request was sent to. Clients without those headers (curl,
- * scripts) are allowed. Returns the error response, or `null` when the request may continue.
+ * scripts) are allowed. With `allowedHosts` (`ALLOWED_HOSTS`), the `Host` header must also be one
+ * of them, which stops DNS-rebinding pages (their requests carry the attacker's host name).
+ * Returns the error response, or `null` when the request may continue.
  */
-export const checkWriteRequest = (headers: IncomingHttpHeaders): HttpResult | null => {
+export const checkWriteRequest = (headers: IncomingHttpHeaders, allowedHosts?: readonly string[]): HttpResult | null => {
+  if (allowedHosts && !isAllowedHost(header(headers, 'host'), allowedHosts)) {
+    return { status: 403, body: { error: 'This host name is not allowed to change settings (ALLOWED_HOSTS).' } };
+  }
+
   const site = header(headers, 'sec-fetch-site');
   if (site && site !== 'same-origin' && site !== 'none') {
     return { status: 403, body: { error: 'Cross-site requests cannot change settings.' } };
@@ -84,17 +110,27 @@ export const readJsonBody = async (request: IncomingMessage, limit = maxSettings
   }
 };
 
-/** `GET` and `PUT /api/settings`. */
-export const handleSettingsRequest = async (request: IncomingMessage, store: SettingsStore): Promise<HttpResult> => {
+const withEtag = (status: number, body: SettingsResponse): HttpResult => ({ status, body, headers: { ETag: settingsEtag(body.settings) } });
+
+/**
+ * `GET` and `PUT /api/settings`. Responses with settings carry an `ETag`; a `PUT` with `If-Match`
+ * is refused with `409` (and the current settings) when the settings changed since. A `PUT`
+ * without `If-Match` always writes.
+ */
+export const handleSettingsRequest = async (
+  request: IncomingMessage,
+  store: SettingsStore,
+  { allowedHosts }: { allowedHosts?: readonly string[] } = {}
+): Promise<HttpResult> => {
   if (request.method === 'GET') {
-    return { status: 200, body: await store.read() };
+    return withEtag(200, await store.read());
   }
 
   if (request.method !== 'PUT') {
     return { status: 405, body: { error: 'Method not allowed' }, headers: { Allow: 'GET, PUT' } };
   }
 
-  const rejected = checkWriteRequest(request.headers);
+  const rejected = checkWriteRequest(request.headers, allowedHosts);
   if (rejected) {
     return rejected;
   }
@@ -115,8 +151,12 @@ export const handleSettingsRequest = async (request: IncomingMessage, store: Set
   }
 
   try {
-    return { status: 200, body: await store.write(result.settings) };
+    return withEtag(200, await store.write(result.settings, { ifMatch: header(request.headers, 'if-match') }));
   } catch (error) {
+    if (error instanceof SettingsConflictError) {
+      const { settings, storage } = error.current;
+      return { status: 409, body: { error: error.message, settings, storage }, headers: { ETag: settingsEtag(settings) } };
+    }
     if (error instanceof SettingsStorageError) {
       return { status: 503, body: { error: error.message, storage: (await store.read()).storage } };
     }

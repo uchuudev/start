@@ -38,6 +38,9 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
   const panelId = useId();
   const { settings, storage, update } = controller;
   const readOnly = storage !== null && !storage.writable;
+  // Nothing may be written before the first load worked: a failed load shows defaults, and saving
+  // them would replace the server's settings.
+  const locked = readOnly || controller.status !== 'ready';
 
   useEffect(() => {
     if (!open) {
@@ -115,13 +118,19 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
             <ThemePicker value={theme} onChange={onThemeChange} />
           </section>
 
-          <SettingsNotices storage={storage} error={controller.error} onDismissError={controller.dismissError} />
+          <SettingsNotices
+            storage={storage}
+            error={controller.error}
+            onDismissError={controller.dismissError}
+            loadFailed={controller.status === 'error'}
+            onRetry={() => void controller.reload()}
+          />
 
           <section className="space-y-2">
             <h2 className={sectionTitle}>Cards</h2>
             <CardList
               items={items}
-              disabled={readOnly || controller.status === 'loading'}
+              disabled={locked}
               onMove={(id, toIndex) => void update((current) => moveCard(current, id, toIndex))}
               onVisibleChange={(id, visible) => void update((current) => setCardVisible(current, id, visible))}
               onDraggingChange={(value) => {
@@ -134,7 +143,7 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
                     title={item.title}
                     stored={item.storedOptions}
                     defaults={item.defaultOptions as Record<string, unknown>}
-                    disabled={readOnly}
+                    disabled={locked}
                     onSave={(options) => update((current) => setCardOptions(current, item.id, options))}
                   />
                 ) : (
@@ -148,7 +157,7 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
           <section className="space-y-2">
             <h2 className={sectionTitle}>Backup</h2>
             <BackupActions
-              disabled={readOnly}
+              disabled={locked}
               onExport={() => downloadSettings(settings)}
               onImport={(text) => void importText(text)}
               onReset={() => void reset()}

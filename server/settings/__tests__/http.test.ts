@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { defaultSettings, maxSettingsBytes, setCardOptions, setCardVisible } from '../../../src/settings';
 import { handleApiRequest } from '../../middleware';
-import { checkWriteRequest } from '../http';
+import { checkWriteRequest, isAllowedHost, parseAllowedHosts } from '../http';
 import { createSettingsStore, type SettingsStore } from '../store';
 
 let dataDir: string;
@@ -143,6 +143,56 @@ describe('dashboard with settings', () => {
     const reply = await send('GET', '/api/dashboard');
     expect(Object.keys(reply.body.cards as object)).not.toContain('server');
     expect(Object.keys(reply.body.cards as object)).toContain('currency');
+  });
+});
+
+describe('ETag and If-Match', () => {
+  it('answers 409 with the current settings when another device saved first', async () => {
+    const first = await send('GET', '/api/settings');
+    const etag = first.headers.etag as string;
+    expect(etag).toMatch(/^".+"$/);
+
+    const saved = await put(setCardVisible(defaultSettings(), 'wanikani', false), { ...json, 'If-Match': etag });
+    expect(saved.status).toBe(200);
+    expect(saved.headers.etag).not.toBe(etag);
+    expect((await send('GET', '/api/settings')).headers.etag).toBe(saved.headers.etag);
+
+    // A second device still holds the first ETag.
+    const stale = await put(setCardVisible(defaultSettings(), 'coolify', false), { ...json, 'If-Match': etag });
+    expect(stale.status).toBe(409);
+    expect(stale.body.settings).toEqual(setCardVisible(defaultSettings(), 'wanikani', false));
+    expect(stale.headers.etag).toBe(saved.headers.etag);
+    expect((await send('GET', '/api/settings')).body.settings).toEqual(setCardVisible(defaultSettings(), 'wanikani', false));
+
+    // Without If-Match (curl) the save always applies.
+    await expect(put(defaultSettings())).resolves.toMatchObject({ status: 200 });
+  });
+});
+
+describe('ALLOWED_HOSTS', () => {
+  it('when set, refuses writes for other Host headers; reads still work', async () => {
+    vi.stubEnv('ALLOWED_HOSTS', 'start.example.com, localhost:5173');
+    await expect(put(defaultSettings())).resolves.toMatchObject({ status: 200 });
+    await expect(put(defaultSettings(), { ...json, Host: 'localhost:5173' })).resolves.toMatchObject({ status: 200 });
+    const rebound = await put(defaultSettings(), { ...json, Host: 'rebind.example.net' });
+    expect(rebound.status).toBe(403);
+    expect(rebound.body.error).toMatch(/ALLOWED_HOSTS/);
+    await expect(put(defaultSettings(), { ...json, Host: 'localhost:8080' })).resolves.toMatchObject({ status: 403 });
+    await expect(send('GET', '/api/settings', { headers: { Host: 'rebind.example.net' } })).resolves.toMatchObject({ status: 200 });
+  });
+
+  it('unset: any host may write, as before', async () => {
+    await expect(put(defaultSettings(), { ...json, Host: 'rebind.example.net' })).resolves.toMatchObject({ status: 200 });
+  });
+
+  it('parses the list and matches entries without a port on any port', () => {
+    expect(parseAllowedHosts({})).toBeUndefined();
+    expect(parseAllowedHosts({ ALLOWED_HOSTS: ' , ' })).toBeUndefined();
+    expect(parseAllowedHosts({ ALLOWED_HOSTS: 'Start.Example.com, localhost:5173' })).toEqual(['start.example.com', 'localhost:5173']);
+    expect(isAllowedHost('start.example.com:3000', ['start.example.com'])).toBe(true);
+    expect(isAllowedHost('START.example.com', ['start.example.com'])).toBe(true);
+    expect(isAllowedHost('localhost:3000', ['localhost:5173'])).toBe(false);
+    expect(isAllowedHost(undefined, ['localhost'])).toBe(false);
   });
 });
 

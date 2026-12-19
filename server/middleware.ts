@@ -2,11 +2,12 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import { getDashboard, getDashboardCard, listCards } from './api';
 import { sendJson } from './headers';
-import { getSettingsStore, handleSettingsRequest, type SettingsStore } from './settings';
+import { getSettingsStore, handleSettingsRequest, parseAllowedHosts, type SettingsStore } from './settings';
+import { canonicalTimeZone } from './services/shared';
 
 const getRequestTimeZone = (request: IncomingMessage): string | undefined => {
   const value = request.headers['x-time-zone'];
-  return Array.isArray(value) ? value[0] : value;
+  return canonicalTimeZone(Array.isArray(value) ? value[0] : value);
 };
 
 const notFoundMessages = {
@@ -28,7 +29,8 @@ export const handleApiRequest = async (
 
   if (url.pathname === '/settings' || url.pathname === '/api/settings') {
     try {
-      const result = await handleSettingsRequest(request, store);
+      // Read per request: Vite loads `.env` after this module.
+      const result = await handleSettingsRequest(request, store, { allowedHosts: parseAllowedHosts(process.env) });
       sendJson(response, result.status, result.body, result.headers);
     } catch (error) {
       console.error(error);

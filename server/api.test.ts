@@ -21,6 +21,10 @@ describe('listCards', () => {
     ]);
     expect(JSON.stringify(cards)).not.toMatch(/secret|example\.com/);
   });
+
+  it('includes the build id', () => {
+    expect(listCards(secretEnv).buildId).toMatch(/^\S+$/);
+  });
 });
 
 describe('getDashboardCard', () => {
@@ -48,5 +52,6 @@ describe('getDashboard', () => {
     expect(Object.keys(dashboard.cards).sort()).toEqual(['currency', 'server']);
     expect(dashboard.cards.currency?.status).toBe('ready');
     expect(dashboard.generatedAt).toEqual(expect.any(String));
+    expect(dashboard.buildId).toBe(listCards({}).buildId);
   });
 });

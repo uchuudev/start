@@ -1,6 +1,6 @@
 import type { SectionMeta } from '../../src/types/dashboard';
 
-import { errorMeta, TimeoutError, withTimeout } from '../services/shared';
+import { canonicalTimeZone, errorMeta, TimeoutError, withTimeout } from '../services/shared';
 import { createCardCache, type CachePolicy, type CardCache } from './cache';
 import type { CardContext, CardEnv } from './types';
 
@@ -93,20 +93,35 @@ export const createRegistry = <C extends RegistryCard>(
     byId.set(card.id, card);
   }
 
+  /** The card's options; a throwing `parse` falls back to the defaults (a throwing `defaults` throws). */
   const resolveOptions = (card: C, request: CardRequest): unknown => {
     const defaults = card.options.defaults(request.env);
     const raw = request.options && Object.hasOwn(request.options, card.id) ? request.options[card.id] : undefined;
-    return raw === undefined ? defaults : card.options.parse(raw, defaults);
+    if (raw === undefined) {
+      return defaults;
+    }
+    try {
+      return card.options.parse(raw, defaults);
+    } catch (error) {
+      console.error(`${card.id} options.parse failed; using defaults`, error);
+      return defaults;
+    }
   };
 
   const loadServerCard = async (card: C, request: CardRequest): Promise<unknown> => {
     const fetchCard = card.fetch as NonNullable<RegistryCard['fetch']>;
     const fallback = card.fallback as NonNullable<RegistryCard['fallback']>;
     const timeoutMs = card.timeoutMs ?? defaultTimeoutMs;
-    const context = { env: request.env, options: resolveOptions(card, request), timeZone: request.timeZone };
+    // Options are resolved inside the try: a broken card must give its fallback, never reject.
+    const context: Omit<CardContext<unknown>, 'signal'> = {
+      env: request.env,
+      options: undefined,
+      timeZone: canonicalTimeZone(request.timeZone)
+    };
     const load = (): Promise<unknown> => withTimeout((signal) => fetchCard.call(card, { ...context, signal }), timeoutMs);
 
     try {
+      context.options = resolveOptions(card, request);
       if (!card.cache) {
         return await load();
       }

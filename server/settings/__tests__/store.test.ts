@@ -6,7 +6,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { defaultSettings, moveCard, setCardVisible, type SettingsDocument } from '../../../src/settings';
-import { createSettingsStore, SettingsStorageError, type SettingsFileSystem } from '../store';
+import { createSettingsStore, etagMatches, SettingsConflictError, settingsEtag, SettingsStorageError, type SettingsFileSystem } from '../store';
 
 let dataDir: string;
 
@@ -23,6 +23,11 @@ afterEach(async () => {
 
 const settingsFile = (): string => path.join(dataDir, 'settings.json');
 const hidden = (id: 'wanikani' | 'coolify'): SettingsDocument => setCardVisible(defaultSettings(), id, false);
+const backups = async (): Promise<string[]> => (await readdir(dataDir)).filter((name) => /^settings\.json\..+\.bak$/.test(name)).sort();
+const readBackup = async (): Promise<string> => {
+  const [name] = await backups();
+  return readFile(path.join(dataDir, name ?? 'missing'), 'utf8');
+};
 const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
 
 describe('settings store', () => {
@@ -58,8 +63,10 @@ describe('settings store', () => {
     ['not JSON', '{"version": 1, "cards": ['],
     ['invalid', JSON.stringify({ version: 1, cards: [{ id: 'time', visible: 'maybe' }] })],
     ['from a newer version', JSON.stringify({ version: 9, cards: [] })],
-    ['too large', JSON.stringify({ version: 1, cards: [], pad: 'x'.repeat(70 * 1024) })]
-  ])('recovers from a file that is %s: defaults, and the bad file kept as .bak', async (_, content) => {
+    ['too large', JSON.stringify({ version: 1, cards: [], pad: 'x'.repeat(70 * 1024) })],
+    // The review repro (about 40 KB); JSON.stringify of it would overflow the stack, so it is built as text.
+    ['nested 20000 levels deep', `{"version":1,"cards":[{"id":"retired","visible":true,"options":{"x":${'['.repeat(20_000)}${']'.repeat(20_000)}}}]}`]
+  ])('recovers from a file that is %s: defaults, and the bad file kept as a timestamped .bak', async (_, content) => {
     await writeFile(settingsFile(), content);
     const store = createSettingsStore({ dataDir });
 
@@ -67,12 +74,49 @@ describe('settings store', () => {
       settings: defaultSettings(),
       storage: { writable: true, persisted: false, recovered: true }
     });
-    await expect(readFile(`${settingsFile()}.bak`, 'utf8')).resolves.toBe(content);
+    await expect(readBackup()).resolves.toBe(content);
 
     // The next save writes a fresh file and leaves the backup alone.
     await store.write(hidden('wanikani'));
     expect((await store.read()).storage).toEqual({ writable: true, persisted: true, recovered: false });
-    await expect(readFile(`${settingsFile()}.bak`, 'utf8')).resolves.toBe(content);
+    await expect(readBackup()).resolves.toBe(content);
+  });
+
+  it('keeps every unreadable file under its own name, at most 5', async () => {
+    for (let index = 0; index < 7; index += 1) {
+      await writeFile(settingsFile(), `bad ${index}`);
+      await createSettingsStore({ dataDir }).read();
+      // Backups are named by time (milliseconds).
+      await new Promise((resolve) => setTimeout(resolve, 3));
+    }
+    const names = await backups();
+    expect(names).toHaveLength(5);
+    const contents = await Promise.all(names.map((name) => readFile(path.join(dataDir, name), 'utf8')));
+    expect(contents).toEqual(['bad 2', 'bad 3', 'bad 4', 'bad 5', 'bad 6']);
+  });
+
+  it('writes only when If-Match is the current ETag', async () => {
+    const store = createSettingsStore({ dataDir });
+    const first = await store.read();
+    const etag = settingsEtag(first.settings);
+
+    await store.write(hidden('wanikani'), { ifMatch: etag });
+    const conflict = await store.write(hidden('coolify'), { ifMatch: etag }).catch((caught: unknown) => caught);
+    expect(conflict).toBeInstanceOf(SettingsConflictError);
+    expect((conflict as SettingsConflictError).current.settings).toEqual(hidden('wanikani'));
+    expect((await store.read()).settings).toEqual(hidden('wanikani'));
+
+    await store.write(hidden('coolify'), { ifMatch: settingsEtag(hidden('wanikani')) });
+    await store.write(defaultSettings());
+    expect((await store.read()).settings).toEqual(defaultSettings());
+  });
+
+  it('compares If-Match values like HTTP: lists, weak tags and *', () => {
+    expect(etagMatches('"a"', '"a"')).toBe(true);
+    expect(etagMatches('W/"a"', '"a"')).toBe(true);
+    expect(etagMatches('"b", "a"', '"a"')).toBe(true);
+    expect(etagMatches('*', '"a"')).toBe(true);
+    expect(etagMatches('"b"', '"a"')).toBe(false);
   });
 
   it('keeps the old file when a write fails half way (atomic write)', async () => {

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 
-import { fromOptionDraft, optionFieldEntries, toOptionDraft, type OptionDraft, type OptionField } from '@/settings';
+import { crossOptionError, fromOptionDraft, optionFieldEntries, toOptionDraft, type OptionDraft, type OptionField } from '@/settings';
 import type { CardId } from '@/types/cards';
 
 export type CardOptionsFormState = {
@@ -58,17 +58,25 @@ export const useCardOptionsForm = ({
 
   const validate = (): { ok: boolean; values: Record<string, unknown>; normalized: Record<string, OptionDraft> } => {
     const values: Record<string, unknown> = {};
+    const effective: Record<string, unknown> = { ...defaults };
     const normalized: Record<string, OptionDraft> = {};
     const nextErrors: Record<string, string | null> = {};
     for (const [name, field] of entries) {
       const result = fromOptionDraft(field, drafts[name] ?? '');
       nextErrors[name] = result.ok ? null : result.error;
       if (result.ok) {
+        effective[name] = result.value;
         normalized[name] = toOptionDraft(field, result.value);
         if (!same(result.value, defaults[name])) {
           values[name] = result.value;
         }
       }
+    }
+    // Rules between fields (the currency base must not be compared with itself), once each field is valid.
+    const cross = Object.values(nextErrors).every((error) => error === null) ? crossOptionError(id, effective) : null;
+    if (cross) {
+      const label = entries.find(([name]) => name === cross.name)?.[1].label ?? cross.name;
+      nextErrors[cross.name] = cross.message(label);
     }
     setErrors(nextErrors);
     return { ok: Object.values(nextErrors).every((error) => error === null), values, normalized };

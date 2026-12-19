@@ -1,6 +1,7 @@
 import type { CardInfo, CardsResponse, DashboardPayload } from '../src/types/cards';
 
 import { cardOptionsById, defaultSettings, type SettingsDocument } from '../src/settings';
+import { buildId } from './build-id';
 import { cards } from './cards';
 import type { CardLoadResult, CardRequest, Registry } from './cards/registry';
 import type { CardEnv } from './services/shared';
@@ -20,6 +21,7 @@ const requestFor = (env: CardEnv, timeZone: string | undefined, settings: Settin
 
 /** `GET /api/cards`: every card with its title, default options and whether it is configured. No env secrets. */
 export const listCards = (env: CardEnv = process.env, registry: Registry<CardInfo['id']> = cards): CardsResponse => ({
+  buildId,
   // Each card's `options.defaults` returns its own `CardOptions` type.
   cards: registry.list(env) as CardInfo[]
 });
@@ -31,6 +33,7 @@ export const getDashboard = async (
   registry: Registry<CardInfo['id']> = cards,
   settings: SettingsDocument = defaultSettings()
 ): Promise<DashboardPayload> => ({
+  buildId,
   generatedAt: new Date().toISOString(),
   // The registry only returns payloads typed by each card's definition.
   cards: (await registry.loadAll(requestFor(env, timeZone, settings))) as DashboardPayload['cards']

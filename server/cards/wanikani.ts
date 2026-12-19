@@ -11,12 +11,12 @@ export const wanikaniCard: ServerCardDefinition<'wanikani'> = {
   description: 'Reviews and lessons due',
   isConfigured: (env) => getEnv('WANIKANI_API_TOKEN', env) !== undefined,
   options: noOptions,
-  fetch: async ({ env }) => {
+  fetch: async ({ env, signal }) => {
     const token = getEnv('WANIKANI_API_TOKEN', env);
     if (!token) {
       throw new ServiceError('WaniKani is not configured.');
     }
-    return loadWanikani(token);
+    return loadWanikani(token, Date.now(), signal);
   },
   fallback: (meta) => ({ ...meta, reviewsAvailable: 0, lessonsAvailable: 0, upcomingReviews: [] }),
   errorMessage: 'WaniKani summary is unavailable.',
