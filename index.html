@@ -3,15 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f3f5f2" />
+    <meta name="theme-color" content="#e9e2cf" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#070b08" media="(prefers-color-scheme: dark)" />
     <title>Start</title>
     <script>
       // Apply the saved theme before React loads to avoid a flash of the wrong theme.
       try {
-        var theme = (JSON.parse(localStorage.getItem('start:settings') || '{}') || {}).theme;
+        var theme = localStorage.getItem('start:theme') || (JSON.parse(localStorage.getItem('start:settings') || '{}') || {}).theme;
         var dark = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.classList.toggle('dark', dark);
         document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+        document.documentElement.dataset.phosphor = localStorage.getItem('start:phosphor') === 'amber' ? 'amber' : 'green';
       } catch (error) {}
     </script>
   </head>

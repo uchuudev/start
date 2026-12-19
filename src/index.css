@@ -1,59 +1,98 @@
-@import url("https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Terminal / retro theme. Three palettes share one set of tokens:
+ *   - light: "paper terminal" (green-bar listing paper, ink, Workbench blue, hard drop shadows)
+ *   - dark:  green phosphor (default)
+ *   - dark + [data-phosphor='amber']: amber phosphor
+ * `--frame` is the strong pane border, `--border` the quiet rule inside a pane.
+ */
 :root {
-  --background: oklch(0.965 0.006 145);
-  --foreground: oklch(0.145 0.005 145);
-  --card: oklch(0.995 0.002 145);
-  --card-foreground: oklch(0.145 0.005 145);
-  --popover: oklch(0.995 0.002 145);
-  --popover-foreground: oklch(0.145 0.005 145);
-  --primary: oklch(0.47 0.145 155);
-  --primary-foreground: oklch(0.985 0.004 145);
-  --secondary: oklch(0.90 0.018 95);
-  --secondary-foreground: oklch(0.18 0.015 145);
-  --muted: oklch(0.925 0.006 145);
-  --muted-foreground: oklch(0.43 0.012 145);
-  --accent: oklch(0.69 0.17 38);
-  --accent-foreground: oklch(0.145 0.005 145);
-  --destructive: oklch(0.58 0.19 24);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.82 0.009 145);
-  --input: oklch(0.87 0.006 145);
-  --ring: oklch(0.47 0.145 155);
-  --chart-1: oklch(0.47 0.145 155);
-  --chart-2: oklch(0.58 0.17 255);
-  --chart-3: oklch(0.62 0.18 24);
-  --chart-4: oklch(0.69 0.17 78);
-  --chart-5: oklch(0.52 0.12 315);
-  --radius: 0.5rem;
-  --font-sans: "Archivo", "Aptos", sans-serif;
-  --font-mono: "IBM Plex Mono", "Cascadia Code", monospace;
+  --background: #e9e2cf;
+  --foreground: #1c1a15;
+  --card: #f8f3e5;
+  --card-foreground: #1c1a15;
+  --popover: #f8f3e5;
+  --popover-foreground: #1c1a15;
+  --primary: #0b4a9e;
+  --primary-foreground: #f8f3e5;
+  --secondary: #ddd5bd;
+  --secondary-foreground: #1c1a15;
+  --muted: #e6dfcb;
+  --muted-foreground: #5a5444;
+  --accent: #b85400;
+  --accent-foreground: #1c1a15;
+  --destructive: #b0241c;
+  --destructive-foreground: #f8f3e5;
+  --border: #bdb49c;
+  --frame: #1c1a15;
+  --input: #8f876f;
+  --ring: #0b4a9e;
+  --ok: #1a6a2e;
+  --warn: #9c4600;
+  --fail: #b0241c;
+  --bar-empty: #cfc7af;
+  --pane-shadow: 4px 4px 0 0 var(--frame);
+  --paper-band: rgb(38 120 70 / 0.06);
+  --radius: 0;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --font-sans: var(--font-mono);
 }
 
 .dark {
-  --background: oklch(0.145 0.006 145);
-  --foreground: oklch(0.94 0.006 145);
-  --card: oklch(0.19 0.009 145);
-  --card-foreground: oklch(0.94 0.006 145);
-  --popover: oklch(0.18 0.009 145);
-  --popover-foreground: oklch(0.94 0.006 145);
-  --primary: oklch(0.68 0.16 155);
-  --primary-foreground: oklch(0.12 0.006 145);
-  --secondary: oklch(0.27 0.018 95);
-  --secondary-foreground: oklch(0.90 0.008 145);
-  --muted: oklch(0.25 0.006 145);
-  --muted-foreground: oklch(0.70 0.012 145);
-  --accent: oklch(0.75 0.17 78);
-  --accent-foreground: oklch(0.12 0.006 145);
-  --destructive: oklch(0.64 0.19 24);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.34 0.012 145);
-  --input: oklch(0.30 0.012 145);
-  --ring: oklch(0.68 0.16 155);
+  --background: #070b08;
+  --foreground: #a9eeb4;
+  --card: #0a100b;
+  --card-foreground: #a9eeb4;
+  --popover: #0a100b;
+  --popover-foreground: #a9eeb4;
+  --primary: #4dff88;
+  --primary-foreground: #04140a;
+  --secondary: #12301c;
+  --secondary-foreground: #a9eeb4;
+  --muted: #0f1f14;
+  --muted-foreground: #62b077;
+  --accent: #ffd24a;
+  --accent-foreground: #04140a;
+  --destructive: #ff5f57;
+  --destructive-foreground: #1a0503;
+  --border: #1d4a2b;
+  --frame: #2f8a4c;
+  --input: #2f8a4c;
+  --ring: #4dff88;
+  --ok: #4dff88;
+  --warn: #ffd24a;
+  --fail: #ff5f57;
+  --bar-empty: #1d4a2b;
+  --pane-shadow: 0 0 24px -10px color-mix(in srgb, var(--primary) 55%, transparent);
+}
+
+.dark[data-phosphor='amber'] {
+  --background: #0b0703;
+  --foreground: #ffc670;
+  --card: #100a04;
+  --card-foreground: #ffc670;
+  --popover: #100a04;
+  --popover-foreground: #ffc670;
+  --primary: #ffb000;
+  --primary-foreground: #1a0f00;
+  --secondary: #33230a;
+  --secondary-foreground: #ffc670;
+  --muted: #1f1507;
+  --muted-foreground: #bd8c40;
+  --accent: #fff0a0;
+  --accent-foreground: #1a0f00;
+  --border: #4d360d;
+  --frame: #a06c12;
+  --input: #a06c12;
+  --ring: #ffb000;
+  --ok: #a6e278;
+  --warn: #fff0a0;
+  --fail: #ff6b5e;
+  --bar-empty: #4d360d;
 }
 
 @theme inline {
@@ -74,24 +113,23 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
+  --color-frame: var(--frame);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 2px);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-fail: var(--fail);
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
 
   html {
@@ -99,9 +137,26 @@
   }
 
   body {
-    @apply min-h-screen bg-background text-foreground antialiased;
-    font-family: var(--font-sans);
+    @apply min-h-screen bg-background text-foreground;
+    font-family: var(--font-mono);
+    font-variant-ligatures: none;
     letter-spacing: 0;
+    /* Green-bar listing paper: faint alternating bands. */
+    background-image: repeating-linear-gradient(to bottom, transparent 0 4.5rem, var(--paper-band) 4.5rem 9rem);
+  }
+
+  .dark body {
+    background-image: none;
+  }
+
+  ::selection {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 
   a {
@@ -109,34 +164,194 @@
   }
 }
 
+@layer components {
+  /* A pane: square frame, hard shadow on paper, faint phosphor bloom on the CRT themes. */
+  .pane {
+    border: 1px solid var(--frame);
+    background: var(--card);
+    color: var(--card-foreground);
+    box-shadow: var(--pane-shadow);
+  }
+
+  /* The rule that fills a pane's title bar: Mac-style pinstripes on paper, a double line on CRT. */
+  .pane-rule {
+    flex: 1 1 0;
+    min-width: 1rem;
+    height: 0.6875rem;
+    background: repeating-linear-gradient(to bottom, var(--frame) 0 1px, transparent 1px 2px);
+    background-size: 100% 2px;
+    background-position: 0 0;
+  }
+
+  .dark .pane-rule {
+    height: 4px;
+    background: none;
+    border-block: 1px solid var(--border);
+  }
+
+  /* A meter drawn as character cells: [#######.......] */
+  .bar {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    color: var(--primary);
+  }
+
+  /* Holds the cells and the closing bracket, so the bracket hugs the last whole cell. */
+  .bar-track {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .bar-cells,
+  .bar-fill {
+    display: block;
+    height: 0.8em;
+  }
+
+  .bar-cells {
+    flex: none;
+    width: calc(100% - 1ch);
+    width: round(down, calc(100% - 1ch), 1ch);
+    background: repeating-linear-gradient(to right, var(--bar-empty) 0 calc(1ch - 2px), transparent calc(1ch - 2px) 1ch);
+  }
+
+  .bar-fill {
+    width: var(--bar-value);
+    width: round(nearest, var(--bar-value), 1ch);
+    background: repeating-linear-gradient(to right, currentColor 0 calc(1ch - 2px), transparent calc(1ch - 2px) 1ch);
+  }
+
+  /* Dot leaders between a label and its value: USD ........ 1.25 */
+  .leader {
+    flex: 1 1 0;
+    min-width: 1rem;
+    align-self: flex-end;
+    margin-bottom: 0.3em;
+    border-bottom: 2px dotted var(--border);
+  }
+
+  .dark .leader {
+    border-bottom-color: var(--frame);
+  }
+
+  /* The block cursor. Static by default; it only blinks when motion is welcome. */
+  .cursor {
+    display: inline-block;
+    width: 1ch;
+    height: 1.15em;
+    vertical-align: text-bottom;
+    background: var(--primary);
+  }
+
+  /* Loading indicator made of characters. */
+  .spinner::before {
+    content: '…';
+  }
+
+  /* Checkboxes and radios drawn as [x] and (*). */
+  .tui-check {
+    appearance: none;
+    flex: none;
+    width: 3ch;
+    margin: 0;
+    color: var(--muted-foreground);
+    cursor: pointer;
+    font: inherit;
+    line-height: inherit;
+  }
+
+  .tui-check::before {
+    content: '[ ]';
+    white-space: pre;
+  }
+
+  .tui-check:checked {
+    color: var(--primary);
+    font-weight: 700;
+  }
+
+  .tui-check:checked::before {
+    content: '[x]';
+  }
+
+  .tui-check:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+}
+
 @layer utilities {
-  .dashboard-grid {
-    background-image:
-      linear-gradient(to right, oklch(0.78 0.01 145 / 0.35) 1px, transparent 1px),
-      linear-gradient(to bottom, oklch(0.78 0.01 145 / 0.35) 1px, transparent 1px);
-    background-size: 44px 44px;
-  }
-
-  .dark .dashboard-grid {
-    background-image:
-      linear-gradient(to right, oklch(0.32 0.01 145 / 0.35) 1px, transparent 1px),
-      linear-gradient(to bottom, oklch(0.32 0.01 145 / 0.35) 1px, transparent 1px);
-  }
-
-  .panel-shadow {
-    box-shadow: 0 24px 60px -34px oklch(0.16 0.02 145 / 0.42);
-  }
-
   .dashboard-masonry {
-    column-gap: 1rem;
-    column-width: 26rem;
+    column-gap: 1.25rem;
+    column-width: 25rem;
   }
 
   .dashboard-tile {
     break-inside: avoid;
     display: inline-block;
-    margin-bottom: 1rem;
+    margin-bottom: 1.25rem;
     vertical-align: top;
     width: 100%;
+  }
+
+  /* Inverse video, the terminal's own highlight. */
+  .inverse {
+    background: var(--foreground);
+    color: var(--background);
+  }
+}
+
+/*
+ * Everything that moves or shimmers lives here, so "reduce motion" turns the CRT effects off:
+ * the cursor stops blinking, the spinner stands still, and the scanlines and glow disappear.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .cursor {
+    animation: cursor-blink 1.1s steps(1) infinite;
+  }
+
+  .spinner::before {
+    content: '|';
+    animation: spinner-chars 0.6s steps(1) infinite;
+  }
+
+  .dark .glow {
+    text-shadow: 0 0 0.5em color-mix(in srgb, currentColor 45%, transparent);
+  }
+
+  /* Scanlines and a soft vignette over the whole "screen". Never intercepts input. */
+  .dark body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    pointer-events: none;
+    background:
+      repeating-linear-gradient(to bottom, transparent 0 2px, rgb(0 0 0 / 0.16) 2px 3px),
+      radial-gradient(ellipse at center, transparent 60%, rgb(0 0 0 / 0.28) 100%);
+  }
+}
+
+@keyframes cursor-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes spinner-chars {
+  0% {
+    content: '|';
+  }
+  25% {
+    content: '/';
+  }
+  50% {
+    content: '-';
+  }
+  75% {
+    content: '\\';
   }
 }
