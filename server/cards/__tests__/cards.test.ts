@@ -42,6 +42,19 @@ describe('time card', () => {
     expect(timeCard.isConfigured({})).toBe(true);
     await expect(cards.load('time', { env: {} })).resolves.toEqual({ status: 'client-only' });
   });
+
+  it('defaults to UK and Japan and parses clocks defensively', () => {
+    const defaults = timeCard.options.defaults({});
+    expect(defaults.clocks.map((clock) => clock.timeZone)).toEqual(['Europe/London', 'Asia/Tokyo']);
+    expect(
+      timeCard.options.parse(
+        { clocks: [{ label: ' NY ', timeZone: 'America/New_York' }, { label: 'Bad', timeZone: 'Mars/Olympus' }, { label: '', timeZone: 'UTC' }, 'x'] },
+        defaults
+      )
+    ).toEqual({ clocks: [{ label: 'NY', timeZone: 'America/New_York' }] });
+    expect(timeCard.options.parse({ clocks: [] }, defaults)).toEqual(defaults);
+    expect(timeCard.options.parse('junk', defaults)).toEqual(defaults);
+  });
 });
 
 describe('server card', () => {

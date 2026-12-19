@@ -72,8 +72,11 @@ const fetchCard = async <K extends DataCardId>(id: K): Promise<CardPayloads[K]> 
   return (await response.json()) as CardPayloads[K];
 };
 
-/** Loads the given server cards and refreshes them every minute. Hidden and unconfigured cards are not fetched. */
-export const useDashboard = (enabled: readonly DataCardId[]): DashboardState => {
+/**
+ * Loads the given server cards and refreshes them every minute. Hidden and unconfigured cards are
+ * not fetched. A change of `optionsKey` (the cards' options from the settings) reloads them at once.
+ */
+export const useDashboard = (enabled: readonly DataCardId[], optionsKey = ''): DashboardState => {
   const [data, setData] = useState<DashboardData>({ generatedAt: null });
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(0);
@@ -116,7 +119,8 @@ export const useDashboard = (enabled: readonly DataCardId[]): DashboardState => 
         }
       })
     );
-  }, [enabledKey]);
+    // `optionsKey` is a dependency only so that changed options reload the cards.
+  }, [enabledKey, optionsKey]);
 
   useEffect(() => {
     void refresh();

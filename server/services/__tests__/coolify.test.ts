@@ -107,6 +107,16 @@ describe('coolify card', () => {
     expect(section.apps.map((app) => app.name)).toEqual(['web']);
   });
 
+  it('hides apps by uuid too', async () => {
+    mockFetch({
+      '/api/v1/applications': () => Response.json([{ uuid: 'a1', name: 'web', status: 'running' }, { uuid: 'A2', name: 'Admin', status: 'running' }]),
+      '/api/v1/services': () => Response.json([{ uuid: 's1', name: 'db', status: 'running' }])
+    });
+
+    const section = await loadCard('coolify', { options: { hidden: ['a2', 'S1'] } });
+    expect(section.apps.map((app) => app.name)).toEqual(['web']);
+  });
+
   it('parses the hidden option defensively', () => {
     const defaults = coolifyCard.options.defaults({});
     expect(defaults).toEqual({ hidden: [] });

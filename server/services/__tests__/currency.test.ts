@@ -86,3 +86,14 @@ describe('currency card', () => {
     expect(section.rates).toEqual([]);
   });
 });
+
+describe('currency card with only its base to compare', () => {
+  it('sends no request with an empty symbols list', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const payload = await loadCard('currency', { env: {}, options: { base: 'JPY', symbols: ['JPY'] } });
+    expect(payload.status).toBe('ready');
+    expect(payload.rates).toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

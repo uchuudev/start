@@ -8,7 +8,7 @@ Version 11 is built for self-hosting: it shows the state of the server it runs o
 
 | Card | Shows | Needs |
 | --- | --- | --- |
-| Time | UK and Japan clocks | nothing |
+| Time | Clocks for the time zones you choose (UK and Japan by default) | nothing |
 | Calendar | Next events from one or more CalDAV calendars (Fastmail or any CalDAV server), in the browser's time zone | `FASTMAIL_CALDAV_*` |
 | Currency | Exchange rates from [Frankfurter](https://frankfurter.dev) | nothing (optional `CURRENCY_*`) |
 | WaniKani | Reviews due now, lessons, the next review waves | `WANIKANI_API_TOKEN` |
@@ -19,17 +19,47 @@ Configure only the cards you want; cards without their variables are hidden.
 
 ### Settings
 
-The gear button opens the settings: a light/dark/system theme and a switch per card, plus export/import/reset as a small JSON file (`{"theme": "dark", "hiddenCards": ["wanikani"]}`). Settings are stored in the browser (`localStorage`), so each browser has its own. Cards that are not configured on the server are hidden automatically and marked "not configured" in the settings. The settings format is provisional: #33 moves settings to the server (shared between devices) with card order and per-card options.
+The gear button opens the settings:
+
+- **Theme** (light, dark or system). Stored per device, in the browser.
+- **Cards**: drag a card by its handle to change the order (with a mouse, a finger, or the keyboard: focus the handle, press Space, move with the arrow keys, press Space again), switch cards on or off, and open a card's options:
+
+  | Card | Options |
+  | --- | --- |
+  | Time | Clocks: a label and an IANA time zone each (1 to 8) |
+  | Calendar | Look-ahead in days, number of events |
+  | Currency | Base currency, currencies to compare with |
+  | Coolify | Applications or services to hide, by name or uuid |
+
+  Options left at their default follow the env variables (for example `CURRENCY_BASE`). Cards that are not configured on the server stay hidden and are marked "not configured (see .env.example)".
+- **Backup**: export the settings as a JSON file, import one, or reset everything to the defaults.
+
+Everything except the theme is **shared**: it is stored on the server in `DATA_DIR/settings.json`, so every device that opens the page sees the same cards. Settings never contain tokens, passwords or URLs (those stay in env), so an export is safe to share. The file looks like this:
+
+```json
+{
+  "version": 1,
+  "cards": [
+    { "id": "coolify", "visible": true, "options": { "hidden": ["old-app"] } },
+    { "id": "time", "visible": true, "options": { "clocks": [{ "label": "UK", "timeZone": "Europe/London" }] } },
+    { "id": "wanikani", "visible": false }
+  ]
+}
+```
+
+The order of `cards` is the display order; cards missing from the list (for example a card added in a newer version) appear at the end, and entries for cards this version does not know are kept but ignored. Importing an older file migrates it, including the browser-only `{"theme": …, "hiddenCards": […]}` format of earlier versions; settings saved that way in a browser are moved to the server once, the first time the page loads. If the settings file is unreadable, the page uses the defaults and keeps the bad file as `settings.json.<time>.bak` (the newest 5 are kept). If `DATA_DIR` is not writable, the settings panel says so and changes are turned off.
 
 ### API and caching
 
-The page reads three endpoints (all `GET`, JSON):
+The page uses these endpoints (JSON):
 
 | Endpoint | Returns |
 | --- | --- |
-| `/api/cards` | Every card with its id, title, description and whether it is configured. No env values. |
-| `/api/dashboard` | The data of every configured server card, keyed by card id. |
-| `/api/dashboard/<id>` | One card's data; `404` for unknown cards, unconfigured cards and cards that render in the browser only (Time). |
+| `GET /api/cards` | Every card with its id, title, description, default options and whether it is configured. No secrets. |
+| `GET /api/dashboard` | The data of every configured server card that the settings do not hide, keyed by card id. |
+| `GET /api/dashboard/<id>` | One card's data, with its options from the settings; `404` for unknown cards, unconfigured cards and cards that render in the browser only (Time). |
+| `GET /api/settings` | `{ settings, storage }`: the settings document and `storage: { writable, persisted, recovered }`. |
+| `PUT /api/settings` | Saves a whole version 1 document (body as above, `Content-Type: application/json`, at most 64 KiB) and returns it like `GET`. Send the `ETag` of the last `GET` as `If-Match` to save only if nobody changed the settings since: otherwise `409` with the current settings (the page does this; without `If-Match` the save always applies). `400` with a message for invalid settings, `403` for cross-origin requests or a host not in `ALLOWED_HOSTS`, `413` too large, `415` not JSON, `503` when `DATA_DIR` is not writable. |
 
 Each card has its own timeout; a slow or failing upstream turns into an error message in that card only. Upstream responses are cached in memory per card (Coolify 30 s, WaniKani 60 s, Calendar 90 s, Currency 1 h; Server metrics are live). After that a card is served from the cache once more while it reloads in the background (stale-while-revalidate), for at most a few minutes (6 h for currency rates); failures are never cached.
 
@@ -60,6 +90,8 @@ All variables are optional; see [`.env.example`](.env.example).
 | --- | --- | --- |
 | `PORT` | `3000` | Port for `bun run start`. |
 | `DASHBOARD_DEBUG_ERRORS` | `false` | `true` shows raw upstream error messages in the cards. Debugging only. |
+| `DATA_DIR` | `./data` | Directory for the shared settings (`settings.json`). Must be writable and, in a container, a persistent volume. |
+| `ALLOWED_HOSTS` | | Optional comma-separated `host` or `host:port` list (an entry without a port matches any port). When set, `PUT /api/settings` is refused unless the `Host` header is one of them, which blocks DNS-rebinding attacks. Unset: any host. |
 | `BUILD_ID` | version + start time | Sent with every `/api` response (`X-Start-Build`, and `buildId` in `/api/cards` and `/api/dashboard`). Open tabs reload once when it changes, so they pick up a new deploy. |
 | `COOLIFY_API_URL` | | Coolify base URL (`COOLIFY_URL` also works). `/api/v1` is added when missing. |
 | `COOLIFY_API_TOKEN` | | Coolify API token with read access. |
@@ -89,17 +121,20 @@ The repo ships a [`nixpacks.toml`](nixpacks.toml): Coolify installs with `bun in
 1. Create an application from this repository with the Nixpacks build pack.
 2. Set the port to `3000` (or set `PORT`).
 3. Add the environment variables for the cards you want. Mark tokens and passwords as secrets.
-4. Deploy. Pushes to `main` redeploy when automatic deployment is on.
+4. Add a **persistent storage** volume for the settings, for example mounted at `/app/data` (the default `DATA_DIR` inside the Nixpacks image, whose working directory is `/app`), or mount it elsewhere and set `DATA_DIR` to that path. Without a volume the settings are lost on every redeploy.
+5. Deploy. Pushes to `main` redeploy when automatic deployment is on.
 
 ## Security
 
-`/api` has **no authentication**. Anyone who can reach the page can read your calendar events, WaniKani counts, Coolify app names and statuses, and the server's hostname and metrics. Run it only on a private network (LAN or a tailnet such as Tailscale), not on the public internet, or put it behind an authenticating proxy.
+`/api` has **no authentication**. Anyone who can reach the page can read your calendar events, WaniKani counts, Coolify app names and statuses, and the server's hostname and metrics, and **anyone on the network can change the shared settings** (card order, visibility and options). Run it only on a private network (LAN or a tailnet such as Tailscale), not on the public internet, or put it behind an authenticating proxy.
 
 What the API does and does not expose:
 
 - Tokens and passwords stay on the server. Responses never contain them, the Coolify URL, or raw upstream responses.
 - Error messages in cards are fixed, safe texts ("Coolify rejected the API token"), unless `DASHBOARD_DEBUG_ERRORS=true`.
 - `/api` only answers `GET` for a fixed list of cards; it does not proxy arbitrary URLs.
+- The only write is `PUT /api/settings`. It accepts only `Content-Type: application/json` and rejects requests whose `Origin` or `Sec-Fetch-Site` show they come from another site, so other web pages cannot change your settings through your browser. Set `ALLOWED_HOSTS` to the names you open the page with to also block DNS rebinding (a hostile page whose domain resolves to your server). No CORS headers are sent, and API responses are `Cache-Control: no-store`. Settings are validated strictly, limited to 64 KiB, and written atomically (temporary file, then rename).
+- Settings never contain secrets; per-card options are plain values such as currency codes and time zones.
 
 ## New-tab page in Helium
 

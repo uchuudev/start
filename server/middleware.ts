@@ -1,8 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import { getDashboard, getDashboardCard, listCards } from './api';
-import { buildId, buildIdHeader } from './build-id';
-import { setSecurityHeaders } from './headers';
+import { sendJson } from './headers';
+import { getSettingsStore, handleSettingsRequest, parseAllowedHosts, type SettingsStore } from './settings';
 import { canonicalTimeZone } from './services/shared';
 
 const getRequestTimeZone = (request: IncomingMessage): string | undefined => {
@@ -16,21 +16,31 @@ const notFoundMessages = {
   'client-only': 'Card has no server data'
 } as const;
 
-const sendJson = (response: ServerResponse, statusCode: number, payload: unknown): void => {
-  response.statusCode = statusCode;
-  setSecurityHeaders(response);
-  response.setHeader('Content-Type', 'application/json; charset=utf-8');
-  response.setHeader('Cache-Control', 'no-store');
-  // Lets an open tab notice a deploy (even on a 404 for a card id that no longer exists).
-  response.setHeader(buildIdHeader, buildId);
-  response.end(JSON.stringify(payload));
-};
-
-export const handleApiRequest = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
+/**
+ * Routes `/api/*`. Mounted at `/api` by Vite (which strips the prefix) and at `/` by
+ * `server/index.ts`, so both path forms are accepted. `store` is a parameter for tests.
+ */
+export const handleApiRequest = async (
+  request: IncomingMessage,
+  response: ServerResponse,
+  store: SettingsStore = getSettingsStore()
+): Promise<void> => {
   const url = new URL(request.url ?? '/', 'http://localhost');
 
+  if (url.pathname === '/settings' || url.pathname === '/api/settings') {
+    try {
+      // Read per request: Vite loads `.env` after this module.
+      const result = await handleSettingsRequest(request, store, { allowedHosts: parseAllowedHosts(process.env) });
+      sendJson(response, result.status, result.body, result.headers);
+    } catch (error) {
+      console.error(error);
+      sendJson(response, 500, { error: 'Settings request failed' });
+    }
+    return;
+  }
+
   if (request.method !== 'GET') {
-    sendJson(response, 405, { error: 'Method not allowed' });
+    sendJson(response, 405, { error: 'Method not allowed' }, { Allow: 'GET' });
     return;
   }
 
@@ -41,7 +51,8 @@ export const handleApiRequest = async (request: IncomingMessage, response: Serve
 
   if (url.pathname === '/dashboard' || url.pathname === '/api/dashboard') {
     try {
-      sendJson(response, 200, await getDashboard(getRequestTimeZone(request)));
+      const { settings } = await store.read();
+      sendJson(response, 200, await getDashboard(getRequestTimeZone(request), undefined, undefined, settings));
     } catch (error) {
       console.error(error);
       sendJson(response, 500, {
@@ -54,7 +65,8 @@ export const handleApiRequest = async (request: IncomingMessage, response: Serve
   const cardMatch = url.pathname.match(/^\/(?:api\/)?dashboard\/([^/]+)$/);
   if (cardMatch) {
     try {
-      const result = await getDashboardCard(cardMatch[1] ?? '', getRequestTimeZone(request));
+      const { settings } = await store.read();
+      const result = await getDashboardCard(cardMatch[1] ?? '', getRequestTimeZone(request), undefined, undefined, settings);
       if (result.status === 'ok') {
         sendJson(response, 200, result.payload);
       } else {

@@ -32,13 +32,17 @@ export type CardSummary<Id extends string = string> = {
   description: string;
   source: 'server' | 'client';
   configured: boolean;
+  /** The card's options without settings (`options.defaults(env)`). Options never hold secrets. */
+  defaultOptions: unknown;
 };
 
 export type CardRequest = {
   env: CardEnv;
   timeZone?: string;
-  /** Raw per-card options by card id (from settings, #33); validated by each card's `options.parse`. */
+  /** Raw per-card options by card id (from the settings); validated by each card's `options.parse`. */
   options?: Readonly<Record<string, unknown>>;
+  /** Cards to leave out of `loadAll` (hidden in the settings). `load` still serves them. */
+  skip?: ReadonlySet<string>;
 };
 
 export type CardLoadResult =
@@ -174,12 +178,15 @@ export const createRegistry = <C extends RegistryCard>(
         title: card.title,
         description: card.description,
         source: card.source,
-        configured: isConfigured(card, env)
+        configured: isConfigured(card, env),
+        defaultOptions: card.options.defaults(env)
       })),
     load,
     loadAll: async (request) => {
       const loaded = await Promise.all(
-        cards.map(async (card) => [card.id, await load(card.id, request)] as const)
+        cards
+          .filter((card) => !request.skip?.has(card.id))
+          .map(async (card) => [card.id, await load(card.id, request)] as const)
       );
       const payloads: Partial<Record<C['id'], unknown>> = {};
       for (const [id, result] of loaded) {

@@ -56,10 +56,10 @@ describe('createRegistry', () => {
 
     const list = registry.list(env);
     expect(list).toEqual([
-      { id: 'clock', title: 'Clock', description: 'Browser only', source: 'client', configured: true },
-      { id: 'on', title: 'ON', description: 'on card', source: 'server', configured: true },
-      { id: 'off', title: 'OFF', description: 'off card', source: 'server', configured: false },
-      { id: 'broken', title: 'BROKEN', description: 'broken card', source: 'server', configured: false }
+      { id: 'clock', title: 'Clock', description: 'Browser only', source: 'client', configured: true, defaultOptions: {} },
+      { id: 'on', title: 'ON', description: 'on card', source: 'server', configured: true, defaultOptions: {} },
+      { id: 'off', title: 'OFF', description: 'off card', source: 'server', configured: false, defaultOptions: {} },
+      { id: 'broken', title: 'BROKEN', description: 'broken card', source: 'server', configured: false, defaultOptions: {} }
     ]);
     expect(JSON.stringify(list)).not.toContain('secret-token-value');
   });
@@ -232,6 +232,15 @@ describe('createRegistry', () => {
       ok: { status: 'ready', value: 'ok' },
       bad: expect.objectContaining({ status: 'error', message: 'Bad card.' })
     });
+  });
+
+  it('leaves skipped (hidden) cards out of loadAll but still loads them one by one', async () => {
+    const fetchHidden = vi.fn(async () => ({ status: 'ready' }));
+    const registry = createRegistry([serverCard('shown'), serverCard('hidden', { fetch: fetchHidden })]);
+
+    await expect(registry.loadAll({ env, skip: new Set(['hidden']) })).resolves.toEqual({ shown: { status: 'ready', value: 'shown' } });
+    expect(fetchHidden).not.toHaveBeenCalled();
+    await expect(registry.load('hidden', { env, skip: new Set(['hidden']) })).resolves.toMatchObject({ status: 'ok' });
   });
 
   describe('caching', () => {

@@ -86,6 +86,10 @@ export const parseFrankfurter = (data: FrankfurterResponse, base: string, symbol
 
 /** Loads the latest rates from Frankfurter. Throws on failure. */
 export const loadCurrency = async ({ base, symbols }: CurrencyConfig, signal?: AbortSignal): Promise<CurrencySection> => {
+  // Nothing to compare with (for example only the base was listed): no request with an empty `symbols=`.
+  if (!symbols.length) {
+    return { ...readyMeta(), base: baseCurrency(base), rates: [], message: 'No currencies to compare with.' };
+  }
   const url = new URL('https://api.frankfurter.dev/v1/latest');
   url.searchParams.set('base', base);
   url.searchParams.set('symbols', symbols.join(','));
