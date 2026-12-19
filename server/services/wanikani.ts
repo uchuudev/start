@@ -41,16 +41,19 @@ export const mapWanikaniSummary = (summary: WanikaniSummary, now: number): Wanik
 };
 
 /** Loads the WaniKani summary with the given API token. Throws on failure. */
-export const loadWanikani = async (token: string, now = Date.now()): Promise<WanikaniSection> => {
-  const response = await withTimeout((signal) =>
-    fetch('https://api.wanikani.com/v2/summary', {
-      signal,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Wanikani-Revision': '20170710',
-        Accept: 'application/json'
-      }
-    })
+export const loadWanikani = async (token: string, now = Date.now(), signal?: AbortSignal): Promise<WanikaniSection> => {
+  const response = await withTimeout(
+    (requestSignal) =>
+      fetch('https://api.wanikani.com/v2/summary', {
+        signal: requestSignal,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Wanikani-Revision': '20170710',
+          Accept: 'application/json'
+        }
+      }),
+    8_000,
+    signal
   );
   if (response.status === 401 || response.status === 403) {
     throw new ServiceError(`WaniKani rejected the API token (HTTP ${response.status}). Check WANIKANI_API_TOKEN.`);

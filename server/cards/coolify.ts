@@ -14,12 +14,12 @@ export const coolifyCard: ServerCardDefinition<'coolify'> = {
     defaults: () => ({ hidden: [] }),
     parse: (raw, defaults) => ({ hidden: stringListOption(optionFields(raw).hidden, defaults.hidden) })
   },
-  fetch: async ({ env, options }) => {
+  fetch: async ({ env, options, signal }) => {
     const config = coolifyConfig(env);
     if (!config) {
       throw new ServiceError('Coolify is not configured.');
     }
-    const section = await loadCoolify(config);
+    const section = await loadCoolify(config, signal);
     return { ...section, apps: hideCoolifyApps(section.apps, options.hidden) };
   },
   fallback: (meta) => ({ ...meta, apps: [] }),

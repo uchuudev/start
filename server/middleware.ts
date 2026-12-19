@@ -3,10 +3,11 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { getDashboard, getDashboardCard, listCards } from './api';
 import { sendJson } from './headers';
 import { getSettingsStore, handleSettingsRequest, type SettingsStore } from './settings';
+import { canonicalTimeZone } from './services/shared';
 
 const getRequestTimeZone = (request: IncomingMessage): string | undefined => {
   const value = request.headers['x-time-zone'];
-  return Array.isArray(value) ? value[0] : value;
+  return canonicalTimeZone(Array.isArray(value) ? value[0] : value);
 };
 
 const notFoundMessages = {

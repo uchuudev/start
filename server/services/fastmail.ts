@@ -219,12 +219,13 @@ const fetchCalendarUrl = async (
   password: string,
   start: Date,
   end: Date,
-  timeZone: string
+  timeZone: string,
+  signal?: AbortSignal
 ): Promise<CalendarEvent[]> => {
-  const response = await withTimeout((signal) =>
+  const response = await withTimeout((requestSignal) =>
     fetch(url, {
       method: 'REPORT',
-      signal,
+      signal: requestSignal,
       headers: {
         Authorization: `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}`,
         Depth: '1',
@@ -233,7 +234,8 @@ const fetchCalendarUrl = async (
       },
       body: calendarReportBody(start, end)
     }),
-    12_000
+    12_000,
+    signal
   );
   if (response.status === 401 || response.status === 403) {
     throw new ServiceError(
@@ -273,14 +275,15 @@ export const calendarDefaults = (env: CardEnv): { lookAheadDays: number; limit: 
 export const loadCalendar = async (
   { username, password, urls }: CalendarConfig,
   { lookAheadDays, limit }: { lookAheadDays: number; limit: number },
-  requestedTimeZone: string | undefined
+  requestedTimeZone: string | undefined,
+  signal?: AbortSignal
 ): Promise<CalendarSection> => {
   const timeZone = normalizeTimeZone(requestedTimeZone);
   const now = new Date();
   const end = new Date(now.getTime() + lookAheadDays * 86_400_000);
 
   const events = (
-    await Promise.all(urls.map((url) => fetchCalendarUrl(url, username, password, now, end, timeZone)))
+    await Promise.all(urls.map((url) => fetchCalendarUrl(url, username, password, now, end, timeZone, signal)))
   )
     .flat()
     .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime())

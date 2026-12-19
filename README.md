@@ -91,6 +91,7 @@ All variables are optional; see [`.env.example`](.env.example).
 | `PORT` | `3000` | Port for `bun run start`. |
 | `DASHBOARD_DEBUG_ERRORS` | `false` | `true` shows raw upstream error messages in the cards. Debugging only. |
 | `DATA_DIR` | `./data` | Directory for the shared settings (`settings.json`). Must be writable and, in a container, a persistent volume. |
+| `BUILD_ID` | version + start time | Sent with every `/api` response (`X-Start-Build`, and `buildId` in `/api/cards` and `/api/dashboard`). Open tabs reload once when it changes, so they pick up a new deploy. |
 | `COOLIFY_API_URL` | | Coolify base URL (`COOLIFY_URL` also works). `/api/v1` is added when missing. |
 | `COOLIFY_API_TOKEN` | | Coolify API token with read access. |
 | `COOLIFY_TAG` | | Only list resources with this tag. |

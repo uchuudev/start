@@ -12,7 +12,7 @@ export type CardContext<TOptions> = {
   env: CardEnv;
   /** The card's options, already validated (`options.parse`). */
   options: TOptions;
-  /** The browser's IANA time zone from the `X-Time-Zone` header, unvalidated. */
+  /** The browser's IANA time zone from the `X-Time-Zone` header, in canonical form; `undefined` when missing or invalid. */
   timeZone: string | undefined;
   /** Aborted when the card's `timeoutMs` runs out. */
   signal: AbortSignal;

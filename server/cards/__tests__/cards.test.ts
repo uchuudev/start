@@ -133,3 +133,47 @@ describe('calendar card', () => {
     expect(JSON.stringify(section)).not.toContain('app-password-value');
   });
 });
+
+describe('cancellation', () => {
+  it('cards hand their abort signal to every upstream request', async () => {
+    const signals: AbortSignal[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: unknown, init?: RequestInit) =>
+          new Promise<Response>((_, reject) => {
+            const signal = init?.signal;
+            if (signal) {
+              signals.push(signal);
+              signal.addEventListener('abort', () => reject(new Error('aborted')));
+            }
+          })
+      )
+    );
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const controller = new AbortController();
+    const env = {
+      COOLIFY_API_URL: 'https://coolify.example.com',
+      COOLIFY_API_TOKEN: 'secret-token-value',
+      WANIKANI_API_TOKEN: 'secret-token-value',
+      FASTMAIL_CALDAV_USERNAME: 'user@example.com',
+      FASTMAIL_CALDAV_PASSWORD: 'secret-token-value',
+      FASTMAIL_CALDAV_URL: 'https://caldav.example.com/calendar/'
+    };
+    const loads = (['coolify', 'wanikani', 'calendar', 'currency'] as const).map((id) => {
+      const card = cardDefinitions[id] as unknown as {
+        fetch: (context: object) => Promise<unknown>;
+        options: { defaults: (env: object) => unknown };
+      };
+      return card.fetch({ env, options: card.options.defaults(env), timeZone: undefined, signal: controller.signal });
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(signals.length).toBeGreaterThanOrEqual(loads.length);
+
+    // Without the signal wired through, these would only settle after each service's own timeout.
+    controller.abort();
+    const results = await Promise.allSettled(loads);
+    expect(results.every((result) => result.status === 'rejected')).toBe(true);
+    expect(signals.every((each) => each.aborted)).toBe(true);
+  }, 2_000);
+});
