@@ -4,11 +4,10 @@ import { ExternalLink, ServerCog } from 'lucide-react';
 import { PanelMessage } from '@/components/dashboard/panel-message';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import type { CoolifyApp, CoolifyAppState, CoolifySection } from '@/types/dashboard';
+import type { CardProps } from '@/cards/types';
+import type { CoolifyApp, CoolifyAppState } from '@/types/dashboard';
 
-type CoolifyPanelProps = {
-  coolify: CoolifySection | null;
-};
+type CoolifyPanelProps = CardProps<'coolify'>;
 
 const stateVariant: Record<CoolifyAppState, 'ok' | 'warn' | 'destructive' | 'outline'> = {
   up: 'ok',
@@ -73,7 +72,7 @@ const summary = (apps: CoolifyApp[]): string => {
   return `${up} of ${apps.length} running`;
 };
 
-export const CoolifyPanel = ({ coolify }: CoolifyPanelProps): React.JSX.Element => {
+export const CoolifyPanel = ({ data: coolify }: CoolifyPanelProps): React.JSX.Element => {
   const apps = coolify?.apps ?? [];
 
   return (

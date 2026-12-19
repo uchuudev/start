@@ -1,8 +1,8 @@
 import type { CoolifyApp, CoolifyAppState, CoolifySection } from '../../src/types/dashboard';
 
-import { cached, errorMeta, getEnv, getEnvNumber, missingConfig, readyMeta, ServiceError, withTimeout } from './shared';
+import { getEnv, getEnvNumber, readyMeta, ServiceError, withTimeout, type CardEnv } from './shared';
 
-type CoolifyConfig = {
+export type CoolifyConfig = {
   baseUrl: string;
   token: string;
   tag?: string;
@@ -108,7 +108,11 @@ const toCollection = (payload: unknown): Record<string, unknown>[] => {
   return collection.filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null);
 };
 
-const requestCoolify = async (config: CoolifyConfig, resource: 'applications' | 'services'): Promise<unknown> => {
+const requestCoolify = async (
+  config: CoolifyConfig,
+  resource: 'applications' | 'services',
+  signal?: AbortSignal
+): Promise<unknown> => {
   const url = new URL(`${config.baseUrl}/${resource}`);
   if (config.tag) {
     url.searchParams.set('tag', config.tag);
@@ -117,9 +121,9 @@ const requestCoolify = async (config: CoolifyConfig, resource: 'applications' | 
   let response: Response;
   try {
     response = await withTimeout(
-      (signal) =>
+      (requestSignal) =>
         fetch(url, {
-          signal,
+          signal: requestSignal,
           // A redirect (for example http -> https) would make fetch drop the Authorization header,
           // which Coolify then reports as a confusing 401. Surface it instead of following it.
           redirect: 'manual',
@@ -128,7 +132,8 @@ const requestCoolify = async (config: CoolifyConfig, resource: 'applications' | 
             Accept: 'application/json'
           }
         }),
-      config.timeoutMs
+      config.timeoutMs,
+      signal
     );
   } catch (error) {
     if (error instanceof Error && /timed out/.test(error.message)) {
@@ -173,9 +178,10 @@ const stateOrder: Record<CoolifyAppState, number> = { down: 0, degraded: 1, unkn
 export const sortCoolifyApps = (apps: CoolifyApp[]): CoolifyApp[] =>
   [...apps].sort((left, right) => stateOrder[left.state] - stateOrder[right.state] || left.name.localeCompare(right.name));
 
-const getConfig = (): CoolifyConfig | undefined => {
-  const rawUrl = getEnv('COOLIFY_API_URL') ?? getEnv('COOLIFY_URL');
-  const token = getEnv('COOLIFY_API_TOKEN');
+/** Coolify settings from env, or `undefined` when the URL or token is missing. */
+export const coolifyConfig = (env: CardEnv): CoolifyConfig | undefined => {
+  const rawUrl = getEnv('COOLIFY_API_URL', env) ?? getEnv('COOLIFY_URL', env);
+  const token = getEnv('COOLIFY_API_TOKEN', env);
 
   if (!rawUrl || !token) {
     return undefined;
@@ -184,26 +190,25 @@ const getConfig = (): CoolifyConfig | undefined => {
   return {
     baseUrl: normalizeBaseUrl(rawUrl),
     token,
-    tag: getEnv('COOLIFY_TAG'),
-    timeoutMs: getEnvNumber('COOLIFY_TIMEOUT_MS', 5_000),
-    includeServices: getEnv('COOLIFY_INCLUDE_SERVICES') !== 'false'
+    tag: getEnv('COOLIFY_TAG', env),
+    timeoutMs: getEnvNumber('COOLIFY_TIMEOUT_MS', 5_000, env),
+    includeServices: getEnv('COOLIFY_INCLUDE_SERVICES', env) !== 'false'
   };
 };
 
-export const loadCoolify = async (): Promise<CoolifySection> => {
-  const config = getConfig();
-  if (!config) {
-    return {
-      ...missingConfig('Set COOLIFY_API_URL and COOLIFY_API_TOKEN to list deployed applications.'),
-      apps: []
-    };
-  }
+/** Drops apps whose name is in `hidden` (case-insensitive). */
+export const hideCoolifyApps = (apps: CoolifyApp[], hidden: readonly string[]): CoolifyApp[] => {
+  const names = new Set(hidden.map((name) => name.trim().toLowerCase()).filter(Boolean));
+  return names.size ? apps.filter((app) => !names.has(app.name.toLowerCase())) : apps;
+};
 
+/** Lists applications (and services) from Coolify. Throws a `ServiceError` on failure. */
+export const loadCoolify = async (config: CoolifyConfig, signal?: AbortSignal): Promise<CoolifySection> => {
   const [applications, services] = await Promise.all([
-    requestCoolify(config, 'applications').then(toCollection),
+    requestCoolify(config, 'applications', signal).then(toCollection),
     // Services are optional: older Coolify versions or tokens without access should not hide applications.
     config.includeServices
-      ? requestCoolify(config, 'services')
+      ? requestCoolify(config, 'services', signal)
           .then(toCollection)
           .catch((error: unknown) => {
             console.warn(`Coolify services skipped: ${error instanceof Error ? error.message : 'unknown error'}`);
@@ -219,15 +224,4 @@ export const loadCoolify = async (): Promise<CoolifySection> => {
       ...services.map((item) => mapCoolifyResource(item, 'service'))
     ])
   };
-};
-
-export const getCoolify = async (): Promise<CoolifySection> => {
-  try {
-    return await cached('coolify', 30_000, loadCoolify);
-  } catch (error) {
-    return {
-      ...errorMeta(error, 'Coolify applications are unavailable.'),
-      apps: []
-    };
-  }
 };

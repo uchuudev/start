@@ -26,14 +26,14 @@ afterEach(async () => {
 
 describe('getTemperature', () => {
   it('returns undefined when there are no sensors', async () => {
-    expect(await getTemperature()).toBeUndefined();
+    expect(await getTemperature(process.env)).toBeUndefined();
   });
 
   it('reads a thermal zone in millidegrees', async () => {
     await write('class/thermal/thermal_zone0/type', 'acpitz');
     await write('class/thermal/thermal_zone0/temp', '41234');
 
-    expect(await getTemperature()).toBe(41.2);
+    expect(await getTemperature(process.env)).toBe(41.2);
   });
 
   it('prefers the CPU package sensor over ACPI, NVMe and GPU sensors', async () => {
@@ -46,7 +46,7 @@ describe('getTemperature', () => {
     await write('class/hwmon/hwmon1/name', 'amdgpu');
     await write('class/hwmon/hwmon1/temp1_input', '61000');
 
-    expect(await getTemperature()).toBe(52);
+    expect(await getTemperature(process.env)).toBe(52);
   });
 
   it('uses the hwmon CPU sensor (k10temp Tctl) when present', async () => {
@@ -57,7 +57,7 @@ describe('getTemperature', () => {
     await write('class/hwmon/hwmon3/temp1_input', '35850');
     await write('class/hwmon/hwmon3/temp1_label', 'Composite');
 
-    expect(await getTemperature()).toBe(48.4);
+    expect(await getTemperature(process.env)).toBe(48.4);
   });
 
   it('ignores unreadable and out-of-range values', async () => {
@@ -68,7 +68,7 @@ describe('getTemperature', () => {
     await write('class/thermal/thermal_zone2/type', 'acpitz');
     await write('class/thermal/thermal_zone2/temp', '30000');
 
-    expect(await getTemperature()).toBe(30);
+    expect(await getTemperature(process.env)).toBe(30);
   });
 
   it('honours SYSTEM_TEMPERATURE_PATH and falls back to scanning when it is unreadable', async () => {
@@ -77,9 +77,9 @@ describe('getTemperature', () => {
     await write('custom/sensor', '45500');
 
     vi.stubEnv('SYSTEM_TEMPERATURE_PATH', path.join(root, 'custom/sensor'));
-    expect(await getTemperature()).toBe(45.5);
+    expect(await getTemperature(process.env)).toBe(45.5);
 
     vi.stubEnv('SYSTEM_TEMPERATURE_PATH', path.join(root, 'missing'));
-    expect(await getTemperature()).toBe(50);
+    expect(await getTemperature(process.env)).toBe(50);
   });
 });

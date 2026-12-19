@@ -1,59 +1,37 @@
 import { useMemo } from 'react';
 import { RefreshCw } from 'lucide-react';
 
-import { CoolifyPanel } from '@/components/dashboard/coolify-panel';
-import { CurrencyPanel } from '@/components/dashboard/currency-panel';
-import { DateTimePanel } from '@/components/dashboard/date-time-panel';
-import { NextEventsPanel } from '@/components/dashboard/next-events-panel';
-import { SystemPanel } from '@/components/dashboard/system-panel';
-import { WanikaniPanel } from '@/components/dashboard/wanikani-panel';
+import { CardView, cardComponents, isDataCard } from '@/cards/registry';
 import { SettingsPanel } from '@/components/settings-panel';
 import { Button } from '@/components/ui/button';
-import { useDashboard, type SectionKey } from '@/hooks/use-dashboard';
+import { useCardCatalog, useDashboard } from '@/hooks/use-dashboard';
 import { useSettings } from '@/hooks/use-settings';
 import { formatDateTime } from '@/lib/format';
-import { cardIds, type CardId } from '@/lib/settings';
-import type { SectionStatus } from '@/types/dashboard';
-
-const cardSection: Record<CardId, SectionKey | null> = {
-  time: null,
-  calendar: 'fastmail',
-  currency: 'currency',
-  wanikani: 'wanikani',
-  server: 'system',
-  coolify: 'coolify'
-};
+import { cardIds, type CardId, type DataCardId } from '@/types/cards';
 
 export default function App(): React.JSX.Element {
   const [settings, setSettings] = useSettings();
-  const enabledCards = cardIds.filter((id) => !settings.hiddenCards.includes(id));
-  const enabledSections = enabledCards.map((id) => cardSection[id]).filter((section): section is SectionKey => section !== null);
-  const { data, error, loading, refresh } = useDashboard(enabledSections);
+  const catalog = useCardCatalog();
 
-  const statusOf: Record<CardId, SectionStatus | undefined> = {
-    time: 'ready',
-    calendar: data.fastmail?.calendar.status,
-    currency: data.currency?.status,
-    wanikani: data.wanikani?.status,
-    server: data.system?.status,
-    coolify: data.coolify?.status
-  };
-  const unconfiguredKey = cardIds.filter((id) => statusOf[id] === 'missing-config').join(',');
+  // Cards the server reports as unconfigured are hidden and marked in the settings. Until
+  // `/api/cards` answers (or if it fails) every card counts as configured, as before.
   const unconfigured = useMemo(
-    () => new Set<CardId>(unconfiguredKey ? (unconfiguredKey.split(',') as CardId[]) : []),
-    [unconfiguredKey]
+    () => new Set<CardId>((catalog.cards ?? []).filter((card) => !card.configured).map((card) => card.id)),
+    [catalog.cards]
   );
-  const visible = (id: CardId): boolean => enabledCards.includes(id) && !unconfigured.has(id);
+  const titles = useMemo(() => {
+    const result = Object.fromEntries(cardIds.map((id) => [id, cardComponents[id].title])) as Record<CardId, string>;
+    for (const card of catalog.cards ?? []) {
+      result[card.id] = card.title;
+    }
+    return result;
+  }, [catalog.cards]);
 
-  const cards: Record<CardId, React.JSX.Element> = {
-    time: <DateTimePanel />,
-    calendar: <NextEventsPanel fastmail={data.fastmail ?? null} />,
-    currency: <CurrencyPanel currency={data.currency ?? null} />,
-    wanikani: <WanikaniPanel wanikani={data.wanikani ?? null} />,
-    server: <SystemPanel system={data.system ?? null} />,
-    coolify: <CoolifyPanel coolify={data.coolify ?? null} />
-  };
-  const shown = cardIds.filter(visible);
+  const shown = cardIds.filter((id) => !settings.hiddenCards.includes(id) && !unconfigured.has(id));
+  // Wait for the catalog so unconfigured cards are never requested; fall back to all if it failed.
+  const fetched: DataCardId[] = catalog.cards || catalog.error ? shown.filter(isDataCard) : [];
+  const { data, error, loading, refresh } = useDashboard(fetched);
+  const shownError = [catalog.error, error].filter(Boolean).join('; ');
 
   return (
     <main className="dashboard-grid min-h-screen">
@@ -61,24 +39,35 @@ export default function App(): React.JSX.Element {
         <div className="hidden rounded-md border bg-card/95 px-3 py-2 font-mono text-xs text-muted-foreground panel-shadow sm:block">
           {data.generatedAt ? `Updated ${formatDateTime(data.generatedAt)}` : 'Waiting for data'}
         </div>
-        <Button type="button" variant="outline" onClick={() => void refresh()} disabled={loading} className="bg-card/95 panel-shadow">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            if (catalog.error) {
+              void catalog.reload();
+            }
+            void refresh();
+          }}
+          disabled={loading}
+          className="bg-card/95 panel-shadow"
+        >
           <RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} aria-hidden="true" />
           Refresh
         </Button>
-        <SettingsPanel settings={settings} onChange={setSettings} unconfigured={unconfigured} />
+        <SettingsPanel settings={settings} onChange={setSettings} unconfigured={unconfigured} titles={titles} />
       </div>
 
       <div className="flex w-full flex-col gap-5 px-4 py-5 pt-20 sm:px-6 lg:px-8">
-        {error ? (
+        {shownError ? (
           <header>
-            <p className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm">{error}</p>
+            <p className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm">{shownError}</p>
           </header>
         ) : null}
 
         <div className="dashboard-masonry">
           {shown.map((id) => (
             <div key={id} className="contents" data-card={id}>
-              {cards[id]}
+              <CardView id={id} data={data} />
             </div>
           ))}
         </div>

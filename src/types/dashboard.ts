@@ -1,4 +1,4 @@
-export type SectionStatus = 'ready' | 'missing-config' | 'error';
+export type SectionStatus = 'ready' | 'error';
 
 export type SectionMeta = {
   status: SectionStatus;
@@ -78,10 +78,8 @@ export type CalendarEvent = {
   allDay: boolean;
 };
 
-export type FastmailSection = {
-  calendar: SectionMeta & {
-    events: CalendarEvent[];
-  };
+export type CalendarSection = SectionMeta & {
+  events: CalendarEvent[];
 };
 
 export type WanikaniReviewBucket = {
@@ -94,13 +92,4 @@ export type WanikaniSection = SectionMeta & {
   lessonsAvailable: number;
   nextReviewsAt?: string;
   upcomingReviews: WanikaniReviewBucket[];
-};
-
-export type DashboardPayload = {
-  generatedAt: string;
-  currency: CurrencySection;
-  system: SystemSection;
-  coolify: CoolifySection;
-  fastmail: FastmailSection;
-  wanikani: WanikaniSection;
 };

@@ -2,23 +2,16 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Download, Monitor, Moon, RotateCcw, Settings2, Sun, Upload } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import {
-  cardIds,
-  cardLabels,
-  defaultSettings,
-  parseSettings,
-  settingsFileName,
-  type CardId,
-  type Settings,
-  type Theme
-} from '@/lib/settings';
+import { defaultSettings, parseSettings, settingsFileName, type Settings, type Theme } from '@/lib/settings';
 import { cn } from '@/lib/utils';
+import { cardIds, type CardId } from '@/types/cards';
 
 type SettingsPanelProps = {
   settings: Settings;
   onChange: (update: Settings | ((current: Settings) => Settings)) => void;
   /** Cards whose server-side config is missing; they are hidden and marked here. */
   unconfigured: ReadonlySet<CardId>;
+  titles: Readonly<Record<CardId, string>>;
 };
 
 const themeOptions: Array<{ value: Theme; label: string; icon: typeof Sun }> = [
@@ -37,7 +30,7 @@ const exportSettings = (settings: Settings): void => {
   URL.revokeObjectURL(url);
 };
 
-export const SettingsPanel = ({ settings, onChange, unconfigured }: SettingsPanelProps): React.JSX.Element => {
+export const SettingsPanel = ({ settings, onChange, unconfigured, titles }: SettingsPanelProps): React.JSX.Element => {
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -145,7 +138,7 @@ export const SettingsPanel = ({ settings, onChange, unconfigured }: SettingsPane
                 <li key={id}>
                   <label className="flex cursor-pointer items-center justify-between gap-3 rounded px-1 py-1 text-sm hover:bg-muted/50">
                     <span>
-                      {cardLabels[id]}
+                      {titles[id]}
                       {unconfigured.has(id) ? <span className="ml-2 text-xs text-muted-foreground">not configured (see .env.example)</span> : null}
                     </span>
                     <input

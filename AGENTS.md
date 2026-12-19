@@ -12,11 +12,25 @@ Start is a self-hosted start page: React 19 + Vite 7 + Tailwind 4 in `src/`, a s
 
 ## Layout
 
-- `server/api.ts`: the list of dashboard sections, each wrapped in a timeout with a fallback.
-- `server/services/*.ts`: one file per upstream (Coolify, CalDAV, currency, WaniKani, system). Keep parsing in exported pure functions and test them in `server/services/__tests__/` with fixtures and a mocked `fetch`; tests never call real APIs.
-- `server/services/shared.ts`: env helpers, caching, timeouts, and `ServiceError` for messages that are safe to show in the browser.
-- `src/types/dashboard.ts`: the API payload types shared by server and client.
-- `src/components/dashboard/*-panel.tsx`: one card per section. `src/lib/settings.ts`: client settings (localStorage), validated on load and import.
+- `src/types/cards.ts`: card ids (`cardIds`, also the default order), payload types (`CardPayloads`), option types (`CardOptions`) and the `/api/cards` and `/api/dashboard` response types, shared by server and client. `src/types/dashboard.ts`: the payload of each card.
+- `server/cards/`: the card model. `types.ts` defines a card (`ServerCardDefinition`, `ClientCardDefinition`); `<id>.ts` is one card; `index.ts` registers them all (`cardDefinitions`, typed so a missing card is a compile error); `registry.ts` runs them (configured check, options, timeout, fallback, cache); `cache.ts` is the in-memory stale-while-revalidate cache.
+- `server/api.ts` and `server/middleware.ts`: `/api/cards`, `/api/dashboard` and `/api/dashboard/<id>`, all driven by the registry. Unconfigured cards are left out of the data endpoints. `X-Time-Zone` is canonicalised (`canonicalTimeZone`) and invalid zones are dropped. Every response carries the build id (`server/build-id.ts`); the client reloads once when it changes (`src/lib/build-id.ts`).
+- `server/services/*.ts`: upstream clients (Coolify, CalDAV, currency, WaniKani, system). They take config and options as arguments (never read `process.env` directly) and throw on failure. Keep parsing in exported pure functions and test them in `server/services/__tests__/` with fixtures and a mocked `fetch`; tests never call real APIs.
+- `server/services/shared.ts`: env helpers (`getEnv(name, env)`), `withTimeout`, and `ServiceError` for messages that are safe to show in the browser.
+- `src/cards/registry.tsx`: the client registry, one component per card id. `src/components/dashboard/*-panel.tsx`: the card components; a server card's component takes `{ data }` (`CardProps<id>`, `null` while loading).
+- `src/lib/settings.ts`: provisional client settings (theme, hidden cards; localStorage), validated on load and import. #33 replaces them.
+
+## Adding a card
+
+A card is one server file and one component, plus its types. The registries are typed as `{ [K in CardId]: ... }`, so after step 1 `bun run check` lists what is still missing.
+
+1. `src/types/cards.ts`: add the id to `cardIds` (its position is the default order). For a card with server data, add its payload type to `CardPayloads` (define it in `src/types/dashboard.ts`, extending `SectionMeta`); add its options to `CardOptions` (`NoOptions` when it has none).
+2. `server/cards/<id>.ts`: export a `ServerCardDefinition<'<id>'>` (or `ClientCardDefinition` for a browser-only card): `title`, `description`, `isConfigured(env)` (reads env only, no I/O), `options` (`noOptions`, or `defaults(env)` plus a defensive `parse`), `fetch(ctx)` (throws on failure, a `ServiceError` for a safe message; use `ctx.env`, `ctx.options`, `ctx.timeZone`, `ctx.signal`), `fallback(meta)`, `errorMessage`, `timeoutMs`, and `cache` (`{ ttlMs, staleMs }`, or `false` for live data). Put upstream calls in `server/services/<name>.ts` when they are more than a few lines.
+3. `server/cards/index.ts`: add it to `cardDefinitions`.
+4. `src/components/dashboard/<id>-panel.tsx` and `src/cards/registry.tsx`: the component and its entry (same `title` and `source` as the server; a test checks this).
+5. Tests: `isConfigured`, option parsing and the payload mapping with a mocked `fetch` (see `server/cards/__tests__/` and the `loadCard` helper). New env variables go into `.env.example` and the README table.
+
+The ai-dashboard usage card (#28) is the next card added this way. A future "custom card" (a title and an endpoint from settings) would be one more server card whose `fetch` reads the endpoint from its options; do not add runtime plugin loading.
 
 ## Public repository: secrets and personal data
 

@@ -1,45 +1,57 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { getDashboardSection, sectionTimeout } from './api';
+import { getDashboard, getDashboardCard, listCards } from './api';
 
-describe('sectionTimeout', () => {
-  it('returns the section when it resolves in time', async () => {
-    await expect(sectionTimeout('ok', async () => 'value', () => 'fallback', 50)).resolves.toBe('value');
+const secretEnv = {
+  COOLIFY_API_URL: 'https://coolify.example.com',
+  COOLIFY_API_TOKEN: 'coolify-secret-token',
+  WANIKANI_API_TOKEN: 'wanikani-secret-token'
+};
+
+describe('listCards', () => {
+  it('lists every card with configured flags and no env values', () => {
+    const { cards } = listCards(secretEnv);
+    expect(cards.map((card) => [card.id, card.configured])).toEqual([
+      ['time', true],
+      ['calendar', false],
+      ['currency', true],
+      ['wanikani', true],
+      ['server', true],
+      ['coolify', true]
+    ]);
+    expect(JSON.stringify(cards)).not.toMatch(/secret|example\.com/);
   });
 
-  it('returns the fallback when the section is too slow', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const fallback = vi.fn((reason: 'timeout' | 'error') => `fallback:${reason}`);
-
-    await expect(sectionTimeout('slow', () => new Promise<string>(() => undefined), fallback, 10)).resolves.toBe('fallback:timeout');
-  });
-
-  it('returns the fallback when the section throws, synchronously or not', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
-
-    await expect(sectionTimeout('async', async () => Promise.reject(new Error('x')), (reason) => reason, 50)).resolves.toBe('error');
-    await expect(
-      sectionTimeout(
-        'sync',
-        () => {
-          throw new Error('x');
-        },
-        (reason) => reason,
-        50
-      )
-    ).resolves.toBe('error');
+  it('includes the build id', () => {
+    expect(listCards(secretEnv).buildId).toMatch(/^\S+$/);
   });
 });
 
-describe('getDashboardSection', () => {
-  it('rejects unknown and prototype section names', async () => {
-    await expect(getDashboardSection('nope')).resolves.toBeUndefined();
-    await expect(getDashboardSection('constructor')).resolves.toBeUndefined();
-    await expect(getDashboardSection('__proto__')).resolves.toBeUndefined();
+describe('getDashboardCard', () => {
+  it('rejects unknown and prototype ids', async () => {
+    await expect(getDashboardCard('nope', undefined, {})).resolves.toEqual({ status: 'not-found' });
+    await expect(getDashboardCard('constructor', undefined, {})).resolves.toEqual({ status: 'not-found' });
+    await expect(getDashboardCard('__proto__', undefined, {})).resolves.toEqual({ status: 'not-found' });
   });
 
-  it('serves a missing-config section without credentials', async () => {
-    vi.stubEnv('WANIKANI_API_TOKEN', '');
-    await expect(getDashboardSection('wanikani')).resolves.toMatchObject({ status: 'missing-config' });
+  it('does not serve unconfigured or browser-only cards', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(getDashboardCard('wanikani', undefined, {})).resolves.toEqual({ status: 'not-configured' });
+    await expect(getDashboardCard('time', undefined, {})).resolves.toEqual({ status: 'client-only' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('getDashboard', () => {
+  it('returns only configured server cards', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ date: '2026-12-18', rates: { USD: 1.2, JPY: 190, EUR: 1.1 } })));
+
+    const dashboard = await getDashboard(undefined, { CURRENCY_BASE: 'GBP', SYSTEM_TEMPERATURE_ROOT: '/nonexistent' });
+    expect(Object.keys(dashboard.cards).sort()).toEqual(['currency', 'server']);
+    expect(dashboard.cards.currency?.status).toBe('ready');
+    expect(dashboard.generatedAt).toEqual(expect.any(String));
+    expect(dashboard.buildId).toBe(listCards({}).buildId);
   });
 });

@@ -1,10 +1,5 @@
 import type { SectionMeta } from '../../src/types/dashboard';
 
-export const missingConfig = (message: string): SectionMeta => ({
-  status: 'missing-config',
-  message
-});
-
 /**
  * An error whose message is safe to show in the browser: it must never contain tokens,
  * passwords, upstream URLs or response bodies.
@@ -40,13 +35,17 @@ export const readyMeta = (): SectionMeta => ({
   updatedAt: new Date().toISOString()
 });
 
-export const getEnv = (name: string): string | undefined => {
-  const value = process.env[name]?.trim();
+/** The environment a card reads its configuration from: `process.env` in production, a plain object in tests. */
+export type CardEnv = Readonly<Record<string, string | undefined>>;
+
+/** A trimmed env value, or `undefined` when it is unset or blank. */
+export const getEnv = (name: string, env: CardEnv): string | undefined => {
+  const value = env[name]?.trim();
   return value ? value : undefined;
 };
 
-export const getEnvNumber = (name: string, fallback: number): number => {
-  const value = getEnv(name);
+export const getEnvNumber = (name: string, fallback: number, env: CardEnv): number => {
+  const value = getEnv(name, env);
   if (!value) {
     return fallback;
   }
@@ -55,18 +54,55 @@ export const getEnvNumber = (name: string, fallback: number): number => {
   return Number.isFinite(parsed) ? parsed : fallback;
 };
 
+/**
+ * The canonical IANA name of `value` (`europe/london` gives `Europe/London`), or `undefined` when it
+ * is missing, too long or not a zone this runtime knows. Used for the `X-Time-Zone` header, so junk
+ * values cannot create cache entries or upstream calls of their own.
+ */
+export const canonicalTimeZone = (value: string | undefined): string | undefined => {
+  const trimmed = value?.trim();
+  if (!trimmed || trimmed.length > 64) {
+    return undefined;
+  }
+
+  try {
+    return new Intl.DateTimeFormat(undefined, { timeZone: trimmed }).resolvedOptions().timeZone;
+  } catch {
+    return undefined;
+  }
+};
+
+/** Thrown by `withTimeout`. The message is generic, so it is safe to show. */
+export class TimeoutError extends Error {
+  constructor(timeoutMs: number) {
+    super(`Request timed out after ${timeoutMs}ms`);
+    this.name = 'TimeoutError';
+  }
+}
+
+/**
+ * Runs `run` with a signal that is aborted after `timeoutMs`, or as soon as `parent` aborts (for
+ * example the card's own timeout in the registry), so upstream requests are cancelled too.
+ */
 export const withTimeout = async <T>(
   run: (signal: AbortSignal) => Promise<T>,
-  timeoutMs = 8_000
+  timeoutMs = 8_000,
+  parent?: AbortSignal
 ): Promise<T> => {
   const controller = new AbortController();
   let timeout: ReturnType<typeof setTimeout> | undefined;
+  const onParentAbort = (): void => controller.abort(parent?.reason);
   const deadline = new Promise<never>((_, reject) => {
     timeout = setTimeout(() => {
       controller.abort();
-      reject(new Error(`Request timed out after ${timeoutMs}ms`));
+      reject(new TimeoutError(timeoutMs));
     }, timeoutMs);
+    if (parent?.aborted) {
+      onParentAbort();
+      reject(new TimeoutError(timeoutMs));
+    }
   });
+  parent?.addEventListener('abort', onParentAbort, { once: true });
 
   try {
     return await Promise.race([run(controller.signal), deadline]);
@@ -74,32 +110,8 @@ export const withTimeout = async <T>(
     if (timeout) {
       clearTimeout(timeout);
     }
+    parent?.removeEventListener('abort', onParentAbort);
   }
-};
-
-type CacheEntry<T> = {
-  expiresAt: number;
-  value: T;
-};
-
-const cache = new Map<string, CacheEntry<unknown>>();
-
-export const clearCache = (): void => {
-  cache.clear();
-};
-
-export const cached = async <T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<T> => {
-  const cachedValue = cache.get(key);
-  if (cachedValue && cachedValue.expiresAt > Date.now()) {
-    return cachedValue.value as T;
-  }
-
-  const value = await load();
-  cache.set(key, {
-    expiresAt: Date.now() + ttlMs,
-    value
-  });
-  return value;
 };
 
 export const ensureOk = async (response: Response, label: string): Promise<void> => {

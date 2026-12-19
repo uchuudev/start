@@ -2,13 +2,11 @@ import { PanelMessage } from '@/components/dashboard/panel-message';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { formatRelative } from '@/lib/format';
-import type { WanikaniSection } from '@/types/dashboard';
+import type { CardProps } from '@/cards/types';
 
-type WanikaniPanelProps = {
-  wanikani: WanikaniSection | null;
-};
+type WanikaniPanelProps = CardProps<'wanikani'>;
 
-export const WanikaniPanel = ({ wanikani }: WanikaniPanelProps): React.JSX.Element => {
+export const WanikaniPanel = ({ data: wanikani }: WanikaniPanelProps): React.JSX.Element => {
   const maxUpcoming = Math.max(...(wanikani?.upcomingReviews.map((item) => item.count) ?? [0]), 1);
 
   return (
