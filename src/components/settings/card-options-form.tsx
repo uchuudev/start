@@ -60,10 +60,10 @@ export const CardOptionsForm = ({ id, title, stored, defaults, disabled, onSave 
         );
       })}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm" disabled={disabled || !form.dirty}>
+        <Button type="submit" size="sm" className="pointer-coarse:h-11 pointer-coarse:px-5" disabled={disabled || !form.dirty}>
           Save
         </Button>
-        <Button type="button" variant="ghost" size="sm" disabled={disabled || !form.customised} onClick={() => void form.useDefaults()}>
+        <Button type="button" variant="ghost" size="sm" className="pointer-coarse:h-11" disabled={disabled || !form.customised} onClick={() => void form.useDefaults()}>
           Use defaults
         </Button>
       </div>

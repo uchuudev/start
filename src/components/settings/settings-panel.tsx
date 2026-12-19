@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Settings2 } from 'lucide-react';
+import { Settings2, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import type { SettingsController } from '@/hooks/use-settings';
@@ -108,14 +108,36 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
       </Button>
 
       {open ? (
+        // On phones (narrow or short screens) a scrim covers the page; tapping it closes the sheet.
+        <div className="fixed inset-0 z-40 hidden bg-black/35 sheet:block" aria-hidden="true" onClick={() => setOpen(false)} />
+      ) : null}
+
+      {open ? (
         <div
           id={panelId}
           role="dialog"
           aria-label="Settings"
-          className="absolute right-0 top-11 max-h-[calc(100dvh-5rem)] w-[min(22rem,calc(100vw-2rem))] space-y-4 overflow-y-auto rounded-lg border bg-card p-4 text-card-foreground panel-shadow"
+          className={[
+            'absolute right-0 top-11 z-50 max-h-[calc(100dvh-5rem)] w-[min(22rem,calc(100vw-2rem))] space-y-4 overflow-y-auto overscroll-contain rounded-lg border bg-card p-4 text-card-foreground panel-shadow',
+            // Phones: a full-height sheet from the right, full width in portrait, clear of the notch and home indicator.
+            'sheet:fixed sheet:inset-y-0 sheet:right-0 sheet:top-0 sheet:max-h-none sheet:w-full sheet:max-w-[26rem] sheet:rounded-none sheet:border-y-0 sheet:border-r-0',
+            'sheet:pt-[max(1rem,env(safe-area-inset-top))] sheet:pr-[max(1rem,env(safe-area-inset-right))] sheet:pb-[max(1.5rem,env(safe-area-inset-bottom))]'
+          ].join(' ')}
         >
           <section className="space-y-2">
-            <h2 className={sectionTitle}>Theme</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className={sectionTitle}>Theme</h2>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="-my-2 -mr-2 hidden h-11 w-11 text-muted-foreground sheet:inline-flex"
+                aria-label="Close settings"
+                onClick={() => setOpen(false)}
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </Button>
+            </div>
             <ThemePicker value={theme} onChange={onThemeChange} />
           </section>
 

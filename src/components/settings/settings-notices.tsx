@@ -35,7 +35,7 @@ export const SettingsNotices = ({ storage, error, onDismissError, loadFailed, on
             The settings could not be loaded{error ? ` (${error})` : ''}, so defaults are shown and changes are turned off.
           </p>
           {onRetry ? (
-            <button type="button" className="font-semibold underline underline-offset-2" onClick={onRetry}>
+            <button type="button" className="font-semibold underline underline-offset-2 pointer-coarse:min-h-11" onClick={onRetry}>
               Retry
             </button>
           ) : null}
@@ -49,7 +49,10 @@ export const SettingsNotices = ({ storage, error, onDismissError, loadFailed, on
       {error && !readOnly && !loadFailed ? (
         <div className={`${noticeClass} flex items-start justify-between gap-2 border-destructive/30 bg-destructive/10`} role="alert" data-notice="error">
           <span>{error}</span>
-          <button type="button" className="shrink-0 text-muted-foreground hover:text-foreground" aria-label="Dismiss" onClick={onDismissError}>
+          <button
+            type="button"
+            className="flex shrink-0 items-center justify-center text-muted-foreground hover:text-foreground pointer-coarse:-m-2 pointer-coarse:h-11 pointer-coarse:w-11"
+            aria-label="Dismiss" onClick={onDismissError}>
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
