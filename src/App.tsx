@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { useCardCatalog, useDashboard } from '@/hooks/use-dashboard';
 import { useSettings } from '@/hooks/use-settings';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDateTime } from '@/lib/format';
 import { cardOptionsById, resolveCardOptions, visibleCardIds } from '@/settings';
 import type { CardId, CardOptions, ClientCardId, DataCardId } from '@/types/cards';
 
@@ -47,16 +46,13 @@ export default function App(): React.JSX.Element {
 
   return (
     <main className="mx-auto min-h-screen max-w-[1220px] px-4 pb-8 sm:px-7">
-      <div className="relative z-20 flex items-center gap-2 py-5">
-        <h1 className="mr-auto flex items-center gap-3 font-serif text-3xl font-bold tracking-tight">
-          <span className="seal" lang="ja">朝</span> Start
-        </h1>
-        <div className="mr-3 hidden font-mono text-xs text-muted-foreground sm:block">
-          {data.generatedAt ? `Updated ${formatDateTime(data.generatedAt)}` : 'Waiting for data'}
-        </div>
+      <header className="relative z-20 flex items-center justify-end gap-1 py-2 sm:py-3">
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
+          size="icon"
+          aria-label="Refresh"
+          title="Refresh"
           onClick={() => {
             if (catalog.error) {
               void catalog.reload();
@@ -65,13 +61,12 @@ export default function App(): React.JSX.Element {
             void refresh();
           }}
           disabled={loading}
-          className="bg-card/95 panel-shadow"
+          className="h-11 w-11 text-muted-foreground hover:text-primary"
         >
           <RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} aria-hidden="true" />
-          Refresh
         </Button>
         <SettingsPanel theme={theme} onThemeChange={setTheme} controller={settings} cards={cards} />
-      </div>
+      </header>
 
       <div className="flex w-full flex-col gap-5">
         {shownError ? (

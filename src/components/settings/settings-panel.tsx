@@ -92,9 +92,10 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
     <div ref={panelRef} className="relative">
       <Button
         type="button"
-        variant="outline"
+        variant="ghost"
         size="icon"
-        className="bg-card/95 panel-shadow"
+        title="Settings"
+        className="h-11 w-11 text-muted-foreground hover:text-primary"
         aria-label="Settings"
         aria-expanded={open}
         aria-controls={panelId}
