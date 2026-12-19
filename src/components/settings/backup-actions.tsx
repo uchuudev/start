@@ -1,5 +1,4 @@
 import { useRef } from 'react';
-import { Download, RotateCcw, Upload } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 
@@ -20,17 +19,14 @@ export const BackupActions = ({ disabled, onExport, onImport, onReset, message }
 
   return (
     <>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-[1ch]">
         <Button type="button" variant="outline" size="sm" onClick={onExport}>
-          <Download className="h-3.5 w-3.5" aria-hidden="true" />
           Export
         </Button>
         <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => fileRef.current?.click()}>
-          <Upload className="h-3.5 w-3.5" aria-hidden="true" />
           Import
         </Button>
         <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={onReset}>
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           Reset
         </Button>
         <input

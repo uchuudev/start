@@ -1,6 +1,4 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Settings2 } from 'lucide-react';
-
 import { Button } from '@/components/ui/button';
 import type { SettingsController } from '@/hooks/use-settings';
 import { downloadSettings, parseSettingsFile } from '@/lib/settings-file';
@@ -24,7 +22,8 @@ export type SettingsPanelProps = {
   cards: SettingsCardInfo[];
 };
 
-const sectionTitle = 'font-mono text-xs font-semibold uppercase text-muted-foreground';
+/** Section headings read as shell comments. */
+const sectionTitle = "text-xs font-bold text-muted-foreground before:content-['#_']";
 
 /**
  * The gear button and its settings popover: theme (this device), cards (order, visibility,
@@ -90,8 +89,8 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
       <Button
         type="button"
         variant="outline"
-        size="icon"
-        className="bg-card/95 panel-shadow"
+        size="sm"
+        className={open ? 'inverse' : undefined}
         aria-label="Settings"
         aria-expanded={open}
         aria-controls={panelId}
@@ -100,7 +99,7 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
           setMessage(null);
         }}
       >
-        <Settings2 className="h-4 w-4" aria-hidden="true" />
+        Settings
       </Button>
 
       {open ? (
@@ -108,17 +107,25 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
           id={panelId}
           role="dialog"
           aria-label="Settings"
-          className="absolute right-0 top-11 max-h-[calc(100dvh-5rem)] w-[min(22rem,calc(100vw-2rem))] space-y-4 overflow-y-auto rounded-lg border bg-card p-4 text-card-foreground panel-shadow"
+          className="pane absolute right-0 top-[calc(100%+0.625rem)] z-30 max-h-[calc(100dvh-4.5rem)] w-[min(26rem,calc(100vw-2rem))] overflow-y-auto text-sm"
         >
+          <p className="flex items-center gap-2 border-b border-frame px-3 py-1.5 font-bold" aria-hidden="true">
+            <span className="truncate">
+              <span className="text-primary">$</span> settings --edit
+            </span>
+            <span className="pane-rule" />
+            <span className="shrink-0 text-xs font-normal text-muted-foreground">esc closes</span>
+          </p>
+          <div className="space-y-4 p-3 sm:p-4">
           <section className="space-y-2">
-            <h2 className={sectionTitle}>Theme</h2>
+            <h2 className={sectionTitle}>theme (this device)</h2>
             <ThemePicker value={theme} onChange={onThemeChange} />
           </section>
 
           <SettingsNotices storage={storage} error={controller.error} onDismissError={controller.dismissError} />
 
           <section className="space-y-2">
-            <h2 className={sectionTitle}>Cards</h2>
+            <h2 className={sectionTitle}>cards (drag :: to reorder)</h2>
             <CardList
               items={items}
               disabled={readOnly || controller.status === 'loading'}
@@ -146,7 +153,7 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
           </section>
 
           <section className="space-y-2">
-            <h2 className={sectionTitle}>Backup</h2>
+            <h2 className={sectionTitle}>backup</h2>
             <BackupActions
               disabled={readOnly}
               onExport={() => downloadSettings(settings)}
@@ -155,6 +162,7 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
               message={message ?? (controller.saving ? 'Saving…' : 'Export, import or reset the shared settings.')}
             />
           </section>
+          </div>
         </div>
       ) : null}
     </div>

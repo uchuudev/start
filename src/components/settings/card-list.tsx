@@ -12,8 +12,6 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ChevronDown, GripVertical } from 'lucide-react';
-
 import { cn } from '@/lib/utils';
 import type { CardId } from '@/types/cards';
 
@@ -49,51 +47,51 @@ const CardRow = ({ item, disabled, expanded, onToggleExpanded, onVisibleChange, 
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={cn('rounded bg-card', isDragging && 'relative z-10 shadow-md ring-1 ring-border')}
+      className={cn('bg-card', isDragging && 'relative z-10 outline outline-1 outline-frame')}
       data-card-setting={item.id}
     >
-      <div className="flex items-center gap-1 px-1 py-1 text-sm hover:bg-muted/50">
+      <div className="flex items-center gap-[1ch] py-0.5 text-sm hover:bg-muted">
         <button
           ref={setActivatorNodeRef}
           type="button"
-          className="flex h-7 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-40 active:cursor-grabbing"
+          className="flex h-7 w-[3ch] shrink-0 cursor-grab touch-none items-center justify-center font-bold text-muted-foreground hover:bg-foreground hover:text-background disabled:cursor-default disabled:opacity-40 active:cursor-grabbing"
           aria-label={`Reorder ${item.title}`}
           disabled={disabled}
           {...attributes}
           {...listeners}
         >
-          <GripVertical className="h-4 w-4" aria-hidden="true" />
+          <span aria-hidden="true">::</span>
         </button>
-        <label className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-3">
-          <span className="min-w-0">
-            {item.title}
-            {!item.configured ? <span className="ml-2 text-xs text-muted-foreground">not configured (see .env.example)</span> : null}
-          </span>
+        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-[1ch]">
           <input
             type="checkbox"
-            className="h-4 w-4 shrink-0 accent-[var(--primary)]"
+            className="tui-check"
             checked={item.visible}
             disabled={disabled}
             onChange={(event) => onVisibleChange(event.target.checked)}
           />
+          <span className={cn('min-w-0', !item.visible && 'text-muted-foreground')}>
+            {item.title}
+            {!item.configured ? <span className="ml-[1ch] text-xs text-muted-foreground">not configured (see .env.example)</span> : null}
+          </span>
         </label>
         {item.hasOptions ? (
           <button
             type="button"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-7 w-[4ch] shrink-0 cursor-pointer items-center justify-center whitespace-pre text-muted-foreground hover:bg-foreground hover:text-background"
             aria-label={`${item.title} options`}
             aria-expanded={expanded}
             aria-controls={optionsId}
             onClick={onToggleExpanded}
           >
-            <ChevronDown className={cn('h-4 w-4 transition-transform', expanded && 'rotate-180')} aria-hidden="true" />
+            <span aria-hidden="true">{expanded ? '[-]' : '[+]'}</span>
           </button>
         ) : (
-          <span className="w-7 shrink-0" aria-hidden="true" />
+          <span className="w-[4ch] shrink-0" aria-hidden="true" />
         )}
       </div>
       {expanded ? (
-        <div id={optionsId} className="px-1 pb-2 pt-1">
+        <div id={optionsId} className="pb-2 pl-[4ch] pt-1">
           {children}
         </div>
       ) : null}
@@ -144,7 +142,7 @@ export const CardList = ({ items, disabled, onMove, onVisibleChange, renderOptio
       onDragCancel={() => onDraggingChange?.(false)}
     >
       <SortableContext items={items.map((item) => item.id)} strategy={verticalListSortingStrategy}>
-        <ul className="space-y-1" aria-label="Cards in display order">
+        <ul aria-label="Cards in display order">
           {items.map((item) => (
             <CardRow
               key={item.id}
