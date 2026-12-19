@@ -3,8 +3,8 @@ import path from 'node:path';
 import { getEnv, type CardEnv } from '../services/shared';
 import { createSettingsStore, type SettingsStore } from './store';
 
-export { createSettingsStore, SettingsStorageError, type SettingsStore } from './store';
-export { checkWriteRequest, handleSettingsRequest, readJsonBody } from './http';
+export { createSettingsStore, SettingsConflictError, settingsEtag, SettingsStorageError, type SettingsStore } from './store';
+export { checkWriteRequest, handleSettingsRequest, isAllowedHost, parseAllowedHosts, readJsonBody } from './http';
 
 /** `DATA_DIR`, resolved against the working directory; `./data` by default. */
 export const dataDirFromEnv = (env: CardEnv): string => path.resolve(getEnv('DATA_DIR', env) ?? 'data');

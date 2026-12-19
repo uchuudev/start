@@ -95,18 +95,37 @@ export const cardOptionsById = (settings: SettingsDocument): Record<string, Reco
   return result;
 };
 
-/** Same order, visibility and options (ignores key order inside objects). */
-export const settingsEqual = (a: SettingsDocument, b: SettingsDocument): boolean => stableJson(a) === stableJson(b);
+/**
+ * Same order, visibility and options (ignores key order inside objects). Iterative, so a deeply
+ * nested document cannot overflow the stack.
+ */
+export const settingsEqual = (a: SettingsDocument, b: SettingsDocument): boolean => jsonEqual(a, b);
 
-const stableJson = (value: unknown): string => {
-  if (Array.isArray(value)) {
-    return `[${value.map(stableJson).join(',')}]`;
+/** Deep equality of JSON values without recursion. */
+export const jsonEqual = (a: unknown, b: unknown): boolean => {
+  const stack: Array<[unknown, unknown]> = [[a, b]];
+  while (stack.length) {
+    const [left, right] = stack.pop() as [unknown, unknown];
+    if (Object.is(left, right)) {
+      continue;
+    }
+    if (typeof left !== 'object' || typeof right !== 'object' || left === null || right === null) {
+      return false;
+    }
+    if (Array.isArray(left) !== Array.isArray(right)) {
+      return false;
+    }
+    const leftKeys = Object.keys(left);
+    const rightRecord = right as Record<string, unknown>;
+    if (leftKeys.length !== Object.keys(right).length) {
+      return false;
+    }
+    for (const key of leftKeys) {
+      if (!Object.hasOwn(right, key)) {
+        return false;
+      }
+      stack.push([(left as Record<string, unknown>)[key], rightRecord[key]]);
+    }
   }
-  if (typeof value === 'object' && value !== null) {
-    return `{${Object.keys(value)
-      .sort()
-      .map((key) => `${JSON.stringify(key)}:${stableJson((value as Record<string, unknown>)[key])}`)
-      .join(',')}}`;
-  }
-  return JSON.stringify(value) ?? 'null';
+  return true;
 };

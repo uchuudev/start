@@ -4,6 +4,7 @@ import { cardDefinitions } from '../../../server/cards';
 import { cardIds } from '../../types/cards';
 import { cardOptionFields } from '../option-fields';
 import { defaultSettings, maxSettingsBytes } from '../schema';
+import { readSettings } from '../migrate';
 import { validateSettings } from '../validate';
 
 const errorOf = (raw: unknown): string => {
@@ -103,5 +104,29 @@ describe('validateSettings', () => {
       expect(validateSettings(settings).ok, id).toBe(true);
       expect((definition.options.parse as (raw: unknown, defaults: unknown) => unknown)(defaults, defaults), id).toEqual(defaults);
     }
+  });
+});
+
+describe('nesting and cross-field rules', () => {
+  const nested = (levels: number): unknown => JSON.parse(`${'['.repeat(levels)}${']'.repeat(levels)}`);
+
+  it('caps the nesting of unknown cards\' options without overflowing the stack', () => {
+    const ok = validateSettings({ version: 1, cards: [{ id: 'retired', visible: true, options: { x: nested(7) } }] });
+    expect(ok.ok).toBe(true);
+    const deep = validateSettings({ version: 1, cards: [{ id: 'retired', visible: true, options: { x: nested(8) } }] });
+    expect(deep).toEqual({ ok: false, error: 'cards[0].options can be at most 8 levels deep.' });
+
+    // The review repro: a ~40 KB body of 20000 nested lists.
+    const hostile = { version: 1, cards: [{ id: 'retired', visible: true, options: { x: nested(20_000) } }] };
+    const result = validateSettings(hostile);
+    expect(result.ok).toBe(false);
+    expect(result.ok ? '' : result.error).toMatch(/nested too deeply/);
+    expect(readSettings(hostile).ok).toBe(false);
+  });
+
+  it('rejects a currency base that is also compared with', () => {
+    const result = validateSettings({ version: 1, cards: [{ id: 'currency', visible: true, options: { base: 'JPY', symbols: ['USD', 'JPY'] } }] });
+    expect(result).toEqual({ ok: false, error: 'cards[0].options.symbols must not include the base currency JPY.' });
+    expect(validateSettings({ version: 1, cards: [{ id: 'currency', visible: true, options: { base: 'JPY', symbols: ['USD'] } }] }).ok).toBe(true);
   });
 });

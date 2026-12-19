@@ -1,6 +1,14 @@
 import { isCardId } from '../types/cards';
-import { cardOptionFields, optionFieldError, type OptionField } from './option-fields';
-import { cardIdPattern, maxCardEntries, maxSettingsBytes, settingsVersion, type CardSetting, type SettingsDocument } from './schema';
+import { cardOptionFields, crossOptionError, optionFieldError, type OptionField } from './option-fields';
+import {
+  cardIdPattern,
+  maxCardEntries,
+  maxSettingsBytes,
+  maxUnknownOptionsDepth,
+  settingsVersion,
+  type CardSetting,
+  type SettingsDocument
+} from './schema';
 
 export type SettingsResult = { ok: true; settings: SettingsDocument } | { ok: false; error: string };
 
@@ -8,6 +16,33 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 
 const unknownKey = (value: Record<string, unknown>, allowed: readonly string[]): string | undefined =>
   Object.keys(value).find((key) => !allowed.includes(key));
+
+/**
+ * True when `value` nests objects or lists more than `maxDepth` levels deep (a scalar is depth 0).
+ * Iterative, so a hostile document with thousands of levels cannot overflow the stack.
+ */
+export const exceedsDepth = (value: unknown, maxDepth: number): boolean => {
+  const stack: Array<[unknown, number]> = [[value, 0]];
+  while (stack.length) {
+    const [current, depth] = stack.pop() as [unknown, number];
+    if (typeof current !== 'object' || current === null) {
+      continue;
+    }
+    if (depth + 1 > maxDepth) {
+      return true;
+    }
+    for (const child of Object.values(current)) {
+      stack.push([child, depth + 1]);
+    }
+  }
+  return false;
+};
+
+/**
+ * The document root, `cards` and an entry add 3 levels above a card's `options` object; one more
+ * level of slack lets the per-card check below name the path for options just over the limit.
+ */
+const maxDocumentDepth = maxUnknownOptionsDepth + 4;
 
 /** Size of the document as UTF-8 JSON, the way it is stored. */
 export const settingsByteLength = (value: unknown): number => new TextEncoder().encode(JSON.stringify(value)).length;
@@ -37,6 +72,10 @@ export const validateSettings = (raw: unknown): SettingsResult => {
   }
   if (raw.cards.length > maxCardEntries) {
     return fail(`"cards" can have at most ${maxCardEntries} entries.`);
+  }
+  // Before anything recursive (JSON.stringify, deep copies) runs on the document.
+  if (exceedsDepth(raw, maxDocumentDepth)) {
+    return fail(`Settings are nested too deeply: card options can be at most ${maxUnknownOptionsDepth} levels deep.`);
   }
   if (settingsByteLength(raw) > maxSettingsBytes) {
     return fail(`Settings are larger than ${maxSettingsBytes / 1024} KiB.`);
@@ -81,6 +120,12 @@ export const validateSettings = (raw: unknown): SettingsResult => {
             return fail(error);
           }
         }
+        const crossError = crossOptionError(entry.id, entry.options);
+        if (crossError) {
+          return fail(crossError.message(`${path}.options.${crossError.name}`));
+        }
+      } else if (exceedsDepth(entry.options, maxUnknownOptionsDepth)) {
+        return fail(`${path}.options can be at most ${maxUnknownOptionsDepth} levels deep.`);
       }
       card.options = JSON.parse(JSON.stringify(entry.options)) as Record<string, unknown>;
     }

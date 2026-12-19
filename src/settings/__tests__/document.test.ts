@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cardOptionsById,
   isCardVisible,
+  jsonEqual,
   moveCard,
   orderedCards,
   reorderCards,
@@ -78,5 +79,18 @@ describe('options', () => {
       cards: defaultSettings().cards.map((card) => (card.id === 'currency' ? { options: { symbols: ['USD'], base: 'EUR' }, visible: true, id: 'currency' } : card))
     })).toBe(true);
     expect(settingsEqual(defaultSettings(), moveCard(defaultSettings(), 'server', 0))).toBe(false);
+  });
+});
+
+describe('settingsEqual', () => {
+  it('ignores key order and handles very deep values without recursion', () => {
+    const deep = (levels: number): unknown => JSON.parse(`${'['.repeat(levels)}1${']'.repeat(levels)}`);
+    const withOptions = (options: Record<string, unknown>) => ({ version: 1 as const, cards: [{ id: 'retired', visible: true, options }] });
+    expect(settingsEqual(withOptions({ a: 1, b: [1, 2] }), withOptions({ b: [1, 2], a: 1 }))).toBe(true);
+    expect(settingsEqual(withOptions({ a: 1 }), withOptions({ a: 2 }))).toBe(false);
+    expect(settingsEqual(withOptions({ x: deep(20_000) }), withOptions({ x: deep(20_000) }))).toBe(true);
+    expect(settingsEqual(withOptions({ x: deep(20_000) }), withOptions({ x: deep(19_999) }))).toBe(false);
+    expect(jsonEqual([1], { 0: 1 })).toBe(false);
+    expect(jsonEqual({ a: undefined }, {})).toBe(false);
   });
 });

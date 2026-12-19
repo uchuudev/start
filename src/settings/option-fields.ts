@@ -134,6 +134,24 @@ export const optionFieldError = (field: OptionField, value: unknown, name: strin
   }
 };
 
+/** A rule between two options of one card; `message` gets the name to start with (a path or a label). */
+export type CrossOptionError = { name: string; message: (name: string) => string };
+
+/**
+ * Checks rules that involve more than one option of a card, on the options given (stored fields,
+ * or stored fields over the defaults in the form). Returns `null` when they agree.
+ * Currency: the base must not be one of the compared currencies.
+ */
+export const crossOptionError = (id: CardId, options: Record<string, unknown>): CrossOptionError | null => {
+  if (id === 'currency') {
+    const { base, symbols } = options;
+    if (typeof base === 'string' && Array.isArray(symbols) && symbols.includes(base)) {
+      return { name: 'symbols', message: (name) => `${name} must not include the base currency ${base}.` };
+    }
+  }
+  return null;
+};
+
 /** What an input holds while it is edited: text for most fields, rows for the clock list. */
 export type OptionDraft = string | Clock[];
 

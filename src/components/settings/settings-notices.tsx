@@ -7,14 +7,17 @@ export type SettingsNoticesProps = {
   /** The last load or save error. */
   error: string | null;
   onDismissError: () => void;
+  /** True when the first load failed: defaults are shown and changes are turned off until a retry works. */
+  loadFailed?: boolean;
+  onRetry?: () => void;
 };
 
 const noticeClass = 'rounded-md border p-2 text-xs';
 
 /** Why settings can't be saved, a recovered settings file, or the last error. Renders nothing when all is well. */
-export const SettingsNotices = ({ storage, error, onDismissError }: SettingsNoticesProps): React.JSX.Element | null => {
+export const SettingsNotices = ({ storage, error, onDismissError, loadFailed, onRetry }: SettingsNoticesProps): React.JSX.Element | null => {
   const readOnly = storage !== null && !storage.writable;
-  if (!readOnly && !storage?.recovered && !error) {
+  if (!readOnly && !storage?.recovered && !error && !loadFailed) {
     return null;
   }
 
@@ -26,12 +29,24 @@ export const SettingsNotices = ({ storage, error, onDismissError }: SettingsNoti
           export still works.
         </p>
       ) : null}
+      {loadFailed ? (
+        <div className={`${noticeClass} space-y-1 border-destructive/30 bg-destructive/10`} role="alert" data-notice="load-failed">
+          <p>
+            The settings could not be loaded{error ? ` (${error})` : ''}, so defaults are shown and changes are turned off.
+          </p>
+          {onRetry ? (
+            <button type="button" className="font-semibold underline underline-offset-2" onClick={onRetry}>
+              Retry
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       {storage?.recovered ? (
         <p className={`${noticeClass} bg-muted/40`} role="status" data-notice="recovered">
-          The saved settings file was unreadable, so defaults are in use. The old file was kept as <code>settings.json.bak</code>.
+          The saved settings file was unreadable, so defaults are in use. The old file was kept next to it as <code>settings.json.&lt;time&gt;.bak</code>.
         </p>
       ) : null}
-      {error && !readOnly ? (
+      {error && !readOnly && !loadFailed ? (
         <div className={`${noticeClass} flex items-start justify-between gap-2 border-destructive/30 bg-destructive/10`} role="alert" data-notice="error">
           <span>{error}</span>
           <button type="button" className="shrink-0 text-muted-foreground hover:text-foreground" aria-label="Dismiss" onClick={onDismissError}>
