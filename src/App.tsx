@@ -1,9 +1,8 @@
 import { useMemo } from 'react';
-import { RefreshCw } from 'lucide-react';
-
 import { CardView, cardComponents, isDataCard } from '@/cards/registry';
 import { settingsCardInfos } from '@/components/settings/card-list-items';
 import { SettingsPanel } from '@/components/settings/settings-panel';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useCardCatalog, useDashboard } from '@/hooks/use-dashboard';
 import { useSettings } from '@/hooks/use-settings';
@@ -45,36 +44,56 @@ export default function App(): React.JSX.Element {
     return resolveCardOptions(settings.settings, id, defaults);
   };
 
-  return (
-    <main className="dashboard-grid min-h-screen">
-      <div className="fixed right-4 top-4 z-20 flex flex-wrap items-center justify-end gap-2 sm:right-6">
-        <div className="hidden rounded-md border bg-card/95 px-3 py-2 font-mono text-xs text-muted-foreground panel-shadow sm:block">
-          {data.generatedAt ? `Updated ${formatDateTime(data.generatedAt)}` : 'Waiting for data'}
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => {
-            if (catalog.error) {
-              void catalog.reload();
-            }
-            void settings.reload();
-            void refresh();
-          }}
-          disabled={loading}
-          className="bg-card/95 panel-shadow"
-        >
-          <RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} aria-hidden="true" />
-          Refresh
-        </Button>
-        <SettingsPanel theme={theme} onThemeChange={setTheme} controller={settings} cards={cards} />
-      </div>
+  const cardCount = `${shown.length} ${shown.length === 1 ? 'card' : 'cards'}`;
+  const updated = data.generatedAt ? `updated ${formatDateTime(data.generatedAt)}` : 'waiting for data';
 
-      <div className="flex w-full flex-col gap-5 px-4 py-5 pt-20 sm:px-6 lg:px-8">
+  return (
+    <div className="flex min-h-screen flex-col">
+      <header className="sticky top-0 z-20 border-b border-frame bg-background">
+        <div className="flex items-center justify-between gap-[2ch] px-4 py-2 sm:px-6 lg:px-8">
+          <h1 className="flex min-w-0 items-center text-sm font-bold">
+            <span className="sr-only">Start</span>
+            <span className="truncate whitespace-pre" aria-hidden="true">
+              <span className="text-muted-foreground">start:~</span>
+              <span className="text-primary">$</span>
+              <span className="hidden sm:inline"> ./dashboard --watch</span>{' '}
+            </span>
+            <span className="cursor shrink-0" aria-hidden="true" />
+          </h1>
+
+          <div className="flex shrink-0 items-center gap-[1ch]">
+            <p className="mr-[1ch] hidden text-xs text-muted-foreground md:block">{updated}</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                if (catalog.error) {
+                  void catalog.reload();
+                }
+                void settings.reload();
+                void refresh();
+              }}
+              disabled={loading}
+            >
+              <span className={loading ? 'spinner w-[1ch] text-primary' : 'w-[1ch] text-primary'} aria-hidden="true">
+                {loading ? null : '>'}
+              </span>
+              Refresh
+            </Button>
+            <SettingsPanel theme={theme} onThemeChange={setTheme} controller={settings} cards={cards} />
+          </div>
+        </div>
+      </header>
+
+      <main className="flex w-full flex-1 flex-col gap-5 px-4 py-5 sm:px-6 lg:px-8">
         {shownError ? (
-          <header>
-            <p className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm">{shownError}</p>
-          </header>
+          <p className="pane flex items-start gap-[1ch] px-3 py-2 text-sm" role="alert">
+            <Badge variant="destructive" aria-hidden="true">
+              FAIL
+            </Badge>
+            <span className="min-w-0 break-words">{shownError}</span>
+          </p>
         ) : null}
 
         <div className="dashboard-masonry">
@@ -86,9 +105,21 @@ export default function App(): React.JSX.Element {
         </div>
 
         {settingsKnown && !shown.length ? (
-          <p className="text-center text-sm text-muted-foreground">All cards are hidden. Turn some back on in settings.</p>
+          <div className="pane mx-auto w-full max-w-xl px-4 py-6 text-sm">
+            <p className="font-bold">
+              <span className="text-primary">$</span> ls cards/
+            </p>
+            <p className="mt-1 text-muted-foreground">All cards are hidden. Turn some back on in settings.</p>
+          </div>
         ) : null}
-      </div>
-    </main>
+      </main>
+
+      <footer className="flex items-center gap-[1ch] border-t border-frame px-4 py-1.5 text-xs text-muted-foreground sm:px-6 lg:px-8">
+        <span className="inverse shrink-0 px-[1ch] font-bold">start</span>
+        <span className="shrink-0">{cardCount}</span>
+        <span aria-hidden="true">|</span>
+        <span className="truncate">{updated}</span>
+      </footer>
+    </div>
   );
 }

@@ -18,7 +18,7 @@ const timeFormatter = (timeZone: string): Intl.DateTimeFormat =>
 
 const dateFormatter = (timeZone: string): Intl.DateTimeFormat =>
   new Intl.DateTimeFormat('en-GB', {
-    weekday: 'long',
+    weekday: 'short',
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -44,22 +44,26 @@ export const DateTimePanel = ({ options: { clocks } }: ClientCardProps<'time'>):
 
   return (
     <Card className="dashboard-tile">
-      <CardHeader className="pb-4">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <CardTitle>Time</CardTitle>
-            <CardDescription>{listLabels(clocks.map((clock) => clock.label))}</CardDescription>
-          </div>
-        </div>
+      <CardHeader>
+        <CardTitle command="date --zones">Time</CardTitle>
+        <CardDescription>{listLabels(clocks.map((clock) => clock.label))}</CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-        {formatters.map((zone, index) => (
-          <div key={`${index}-${zone.timeZone}`} className="rounded-md border bg-background p-4">
-            <p className="font-mono text-xs font-semibold uppercase text-muted-foreground">{zone.label}</p>
-            <p className="mt-2 font-mono text-3xl font-bold tabular-nums">{zone.time.format(now)}</p>
-            <p className="mt-1 text-sm text-muted-foreground">{zone.date.format(now)}</p>
-          </div>
-        ))}
+      <CardContent className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-x-4 gap-y-5">
+        {formatters.map((zone, index) => {
+          const time = zone.time.format(now);
+          return (
+            <div key={`${index}-${zone.timeZone}`} className="min-w-0">
+              <p className="truncate text-xs text-muted-foreground">
+                <span className="font-bold uppercase text-foreground">{zone.label}</span> {zone.timeZone}
+              </p>
+              <p className="glow mt-2 text-4xl font-bold leading-none tabular-nums text-primary">
+                {time.slice(0, 5)}
+                <span className="text-xl font-medium opacity-75">{time.slice(5)}</span>
+              </p>
+              <p className="mt-2 text-sm">{zone.date.format(now)}</p>
+            </div>
+          );
+        })}
       </CardContent>
     </Card>
   );
