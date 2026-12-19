@@ -52,11 +52,11 @@ const CardRow = ({ item, disabled, expanded, onToggleExpanded, onVisibleChange, 
       className={cn('rounded bg-card', isDragging && 'relative z-10 shadow-md ring-1 ring-border')}
       data-card-setting={item.id}
     >
-      <div className="flex items-center gap-1 px-1 py-1 text-sm hover:bg-muted/50">
+      <div className="flex items-center gap-1 px-1 py-1 text-sm hover:bg-muted/50 pointer-coarse:py-0">
         <button
           ref={setActivatorNodeRef}
           type="button"
-          className="flex h-7 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-40 active:cursor-grabbing"
+          className="flex h-7 w-6 shrink-0 cursor-grab touch-none pointer-coarse:h-11 pointer-coarse:w-11 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-40 active:cursor-grabbing"
           aria-label={`Reorder ${item.title}`}
           disabled={disabled}
           {...attributes}
@@ -64,14 +64,14 @@ const CardRow = ({ item, disabled, expanded, onToggleExpanded, onVisibleChange, 
         >
           <GripVertical className="h-4 w-4" aria-hidden="true" />
         </button>
-        <label className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-3">
+        <label className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 pointer-coarse:min-h-11">
           <span className="min-w-0">
             {item.title}
             {!item.configured ? <span className="ml-2 text-xs text-muted-foreground">not configured (see .env.example)</span> : null}
           </span>
           <input
             type="checkbox"
-            className="h-4 w-4 shrink-0 accent-[var(--primary)]"
+            className="h-4 w-4 shrink-0 accent-[var(--primary)] pointer-coarse:h-5 pointer-coarse:w-5"
             checked={item.visible}
             disabled={disabled}
             onChange={(event) => onVisibleChange(event.target.checked)}
@@ -80,7 +80,7 @@ const CardRow = ({ item, disabled, expanded, onToggleExpanded, onVisibleChange, 
         {item.hasOptions ? (
           <button
             type="button"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded pointer-coarse:h-11 pointer-coarse:w-11 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={`${item.title} options`}
             aria-expanded={expanded}
             aria-controls={optionsId}
@@ -89,7 +89,7 @@ const CardRow = ({ item, disabled, expanded, onToggleExpanded, onVisibleChange, 
             <ChevronDown className={cn('h-4 w-4 transition-transform', expanded && 'rotate-180')} aria-hidden="true" />
           </button>
         ) : (
-          <span className="w-7 shrink-0" aria-hidden="true" />
+          <span className="w-7 shrink-0 pointer-coarse:w-11" aria-hidden="true" />
         )}
       </div>
       {expanded ? (

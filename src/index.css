@@ -2,6 +2,12 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+/* The settings panel becomes a side sheet on phones (portrait and landscape). */
+@custom-variant sheet {
+  @media (max-width: 639.98px), (max-height: 499.98px) {
+    @slot;
+  }
+}
 
 :root {
   --background: #f5f7fa;
@@ -98,6 +104,8 @@
 
   html {
     color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
 
   body {
@@ -115,6 +123,24 @@
   font-family: 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Noto Sans CJK JP', 'Meiryo', sans-serif;
 }
 
+/* Keep content clear of the notch and home indicator (viewport-fit=cover in index.html). */
+#root > main {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+  padding-bottom: max(2rem, calc(env(safe-area-inset-bottom) + 1rem));
+}
+
+#root > main > header:first-child { padding-top: max(0.5rem, env(safe-area-inset-top)); }
+
+@media (min-width: 640px) {
+  #root > main {
+    padding-left: max(1.75rem, env(safe-area-inset-left));
+    padding-right: max(1.75rem, env(safe-area-inset-right));
+  }
+
+  #root > main > header:first-child { padding-top: max(0.75rem, env(safe-area-inset-top)); }
+}
+
 .panels {
   display: flex;
   flex-wrap: wrap;
@@ -128,6 +154,13 @@
 }
 
 [data-card="time"] { flex-basis: 100%; }
+
+/* One card on its own (#4): centred at a readable width instead of stretched across the page. */
+.panels > [data-card]:only-child:not([data-card="time"]),
+.panels > [data-card="time"]:first-child + [data-card]:last-child {
+  max-width: 720px;
+  margin-inline: auto;
+}
 .dashboard-tile { height: 100%; }
 .panel-shadow { box-shadow: 0 3px 6px #16283e08; }
 [role="dialog"] { box-shadow: 0 14px 60px #08091745; }

@@ -21,15 +21,15 @@ export const BackupActions = ({ disabled, onExport, onImport, onReset, message }
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={onExport}>
+        <Button type="button" variant="outline" size="sm" className="pointer-coarse:h-11" onClick={onExport}>
           <Download className="h-3.5 w-3.5" aria-hidden="true" />
           Export
         </Button>
-        <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => fileRef.current?.click()}>
+        <Button type="button" variant="outline" size="sm" className="pointer-coarse:h-11" disabled={disabled} onClick={() => fileRef.current?.click()}>
           <Upload className="h-3.5 w-3.5" aria-hidden="true" />
           Import
         </Button>
-        <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={onReset}>
+        <Button type="button" variant="ghost" size="sm" className="pointer-coarse:h-11" disabled={disabled} onClick={onReset}>
           <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
           Reset
         </Button>

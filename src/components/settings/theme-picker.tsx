@@ -25,7 +25,7 @@ export const ThemePicker = ({ value, onChange }: ThemePickerProps): React.JSX.El
         aria-checked={value === option}
         onClick={() => onChange(option)}
         className={cn(
-          'flex items-center justify-center gap-1.5 rounded px-2 py-1.5 text-xs font-semibold transition-colors',
+          'flex items-center justify-center gap-1.5 rounded px-2 py-1.5 text-xs font-semibold transition-colors pointer-coarse:min-h-11 pointer-coarse:text-sm',
           value === option ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
         )}
       >

@@ -38,22 +38,26 @@ const AppRow = ({ app }: { app: CoolifyApp }): React.JSX.Element => {
     <div className="flex min-w-0 items-center gap-3">
       <AppIcon app={app} />
       <div className="min-w-0">
-        <p className="truncate text-sm font-bold">{app.name}</p>
+        <p className="truncate text-sm font-bold @max-[26rem]:line-clamp-2 @max-[26rem]:whitespace-normal">{app.name}</p>
         <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
       </div>
     </div>
   );
 
   return (
-    <div className="flex items-center justify-between gap-3 border-b pb-3 last:border-0 last:pb-0" data-state={app.state}>
+    // In a narrow card (phones, tablet columns) the status moves under the name, so long names stay readable.
+    <div
+      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b pb-3 last:border-0 last:pb-0 @max-[26rem]:grid-cols-1"
+      data-state={app.state}
+    >
       {app.url ? (
-        <a href={app.url} className="min-w-0 flex-1 hover:underline" target="_blank" rel="noreferrer">
+        <a href={app.url} className="min-w-0 hover:underline pointer-coarse:py-1" target="_blank" rel="noreferrer">
           {content}
         </a>
       ) : (
-        <div className="min-w-0 flex-1">{content}</div>
+        <div className="min-w-0">{content}</div>
       )}
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2 @max-[26rem]:pl-12">
         <Badge variant={stateVariant[app.state]} title={app.health ? `${app.status} (${app.health})` : app.status}>
           {app.health && app.health !== 'healthy' ? `${app.status} · ${app.health}` : app.status}
         </Badge>
@@ -85,7 +89,7 @@ export const CoolifyPanel = ({ data: coolify }: CoolifyPanelProps): React.JSX.El
           </div>
         </div>
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="@container space-y-3">
         {apps.map((app) => (
           <AppRow key={app.id} app={app} />
         ))}

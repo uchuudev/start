@@ -19,7 +19,7 @@ export type OptionInputProps = {
 };
 
 const inputClass =
-  'w-full rounded-md border bg-background px-2 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[invalid=true]:border-destructive disabled:opacity-60';
+  'w-full rounded-md border bg-background px-2 py-1.5 text-base outline-none pointer-fine:text-sm pointer-coarse:min-h-11 focus-visible:ring-2 focus-visible:ring-ring aria-[invalid=true]:border-destructive disabled:opacity-60';
 
 /** Clock rows: label + time zone, with add and remove. */
 const ClockListInput = ({ id, field, draft, onChange, invalid, describedBy, disabled }: OptionInputProps & { draft: Clock[] }): React.JSX.Element => {
@@ -54,7 +54,7 @@ const ClockListInput = ({ id, field, draft, onChange, invalid, describedBy, disa
             type="button"
             variant="ghost"
             size="icon"
-            className="h-8 w-8 shrink-0"
+            className="h-8 w-8 shrink-0 pointer-coarse:h-11 pointer-coarse:w-11"
             aria-label={`Remove clock ${index + 1}`}
             disabled={disabled || draft.length <= 1}
             onClick={() => onChange(draft.filter((_, row) => row !== index))}
@@ -67,6 +67,7 @@ const ClockListInput = ({ id, field, draft, onChange, invalid, describedBy, disa
         type="button"
         variant="ghost"
         size="sm"
+        className="pointer-coarse:h-11"
         disabled={disabled || draft.length >= max}
         onClick={() => onChange([...draft, { label: '', timeZone: '' }])}
       >

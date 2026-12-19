@@ -11,7 +11,7 @@ const EventRow = ({ event }: { event: CalendarEvent }): React.JSX.Element => (
   <div className="border-b pb-3 last:border-0 last:pb-0">
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
-        <p className="truncate text-sm font-bold">{event.title}</p>
+        <p className="line-clamp-2 text-sm font-bold">{event.title}</p>
         <p className="truncate text-xs text-muted-foreground">{event.location ?? 'No location'}</p>
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
