@@ -5,22 +5,23 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-[1ch] whitespace-nowrap px-[1.5ch] text-sm font-medium disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary/90',
-        destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
-        outline: 'border bg-background hover:bg-muted',
-        secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
-        ghost: 'hover:bg-muted',
-        link: 'h-auto px-0 py-0 underline-offset-4 hover:underline'
+        // Inverse video for the main action; everything else inverts on hover.
+        default: 'bg-primary font-bold text-primary-foreground hover:bg-foreground hover:text-background',
+        destructive: 'bg-destructive font-bold text-destructive-foreground hover:bg-foreground hover:text-background',
+        outline: 'border border-frame bg-card hover:bg-foreground hover:text-background',
+        secondary: 'bg-secondary text-secondary-foreground hover:bg-foreground hover:text-background',
+        ghost: 'text-muted-foreground hover:bg-foreground hover:text-background',
+        link: 'h-auto px-0 underline underline-offset-4 hover:text-primary'
       },
       size: {
-        default: 'h-9 px-4 py-2',
-        sm: 'h-8 rounded-md px-3 text-xs',
-        lg: 'h-10 rounded-md px-5',
-        icon: 'h-9 w-9 px-0'
+        default: 'h-8 px-[1.5ch]',
+        sm: 'h-7 px-[1ch] text-xs',
+        lg: 'h-10 px-[2ch]',
+        icon: 'h-8 w-8 px-0'
       }
     },
     defaultVariants: {
