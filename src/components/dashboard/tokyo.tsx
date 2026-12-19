@@ -2,6 +2,12 @@ const skyline = [26, 41, 37, 52, 31, 46, 63, 40, 34, 53, 26, 45, 33, 68, 42, 38,
 
 export const Tokyo = (): React.JSX.Element => (
   <svg aria-hidden="true" viewBox="0 0 500 200" className="tokyo">
+    <defs>
+      <pattern id="windows" width="9" height="13" patternUnits="userSpaceOnUse">
+        <path stroke="var(--window)" strokeWidth="5" opacity="0.18" d="M1 2h4M3 9h3" />
+        <path stroke="var(--window)" strokeWidth="3" d="M1 2h4M3 9h3" />
+      </pattern>
+    </defs>
     <circle cx="229" cy="82" r="55" fill="var(--sun)" />
     <path d="M93 64h108m-69 6h51m62 23h73m-48-6h70" stroke="var(--sky)" strokeWidth="3" />
     <path d="M0 164Q107 144 171 78l25 1q60 57 174 82" fill="var(--mountain)" />
@@ -20,6 +26,9 @@ export const Tokyo = (): React.JSX.Element => (
             <g key={i} transform={`translate(${i * 20} ${200 - height})`}>
               <rect width="21" height={height} />
               <rect x="4" y="-5" width="9" height="6" />
+              {i % 3 !== 0 && (
+                <rect className="hidden dark:block" x="2" y="4" width="15" height={height - 5} fill="url(#windows)" opacity="0.48" />
+              )}
             </g>
           );
         })}
