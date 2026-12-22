@@ -5,7 +5,7 @@
 - Notes and instructions: trimmed.
 - Repo audit: thread mcp:a7c87bc4-8b47-4c35-b969-0ef1067abde8, branch chore/model-audit, resumed. One PR at most, for Thomas's review.
 - When it reports: verify the PR and CI, then send Endministrator one message (replyTo m106655) with the changes, PR link, history findings (from the thread's first report) and decisions for Thomas. Include this one: the request said CI stays on GitHub-hosted runners, while my standing rule and this repo use Blacksmith. Runners were left unchanged.
-- History findings stay out of these notes and anything else public.
+- The one possibly live credential found in history is "exposed, already revoked" (Ops checked it). No history rewrite.
 
 ## Waiting on Thomas
 - WaniKani token is rejected; he replaces it in Coolify.
