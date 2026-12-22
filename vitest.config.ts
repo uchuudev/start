@@ -9,7 +9,7 @@ export default defineConfig({
     }
   },
   test: {
-    include: ['server/**/*.test.ts', 'src/**/*.test.ts'],
+    include: ['server/**/*.test.ts', 'src/**/*.test.ts', 'scripts/**/*.test.ts'],
     environment: 'node',
     restoreMocks: true,
     unstubEnvs: true,

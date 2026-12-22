@@ -12,7 +12,10 @@
     "build": "tsc -p tsconfig.json --pretty false && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "start": "bun server/index.ts",
-    "check": "tsc -p tsconfig.json --pretty false",
+    "dev:sample": "vite dev --config vite.sample.config.ts",
+    "shots": "bun scripts/shots.ts",
+    "typecheck": "tsc -p tsconfig.json --pretty false",
+    "check": "bun scripts/check-private.ts && bun run typecheck && bun run test && vite build",
     "test": "vitest run",
     "test:watch": "vitest"
   },
@@ -38,6 +41,7 @@
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "playwright-core": "1.65.2",
     "typescript": "^5.9.3",
     "vite": "^7.3.8",
     "vitest": "^4.1.12"

@@ -80,7 +80,11 @@ bun run build          # type-check and build into dist/
 bun run start          # serve dist/ and /api on PORT (default 3000)
 ```
 
-Other scripts: `bun run check` (TypeScript), `bun run test` (Vitest), `bun run test:watch`.
+Other scripts:
+
+- `bun run check`: everything CI runs (private-data scan, TypeScript, Vitest, build). `bun run typecheck`, `bun run test` and `bun run test:watch` run parts of it.
+- `bun run dev:sample`: the page with made-up data in every card. Reads no `.env` and saves settings in a temporary directory.
+- `bun run shots`: screenshots of the approved design and of your working tree, on desktop and phone, light and dark, compared side by side in `.shots/`. Needs Chromium once: `bunx playwright-core install --with-deps chromium`.
 
 ## Environment variables
 
@@ -142,4 +146,4 @@ What the API does and does not expose:
 
 ## Development
 
-See [`AGENTS.md`](AGENTS.md) for the layout and conventions.
+A card is an id and types in `src/types/cards.ts`, a server file in `server/cards/` and a component in `src/components/dashboard/`. Add the id first: `bun run typecheck` then lists what is missing. See [`AGENTS.md`](AGENTS.md) for the rules the code does not show.
