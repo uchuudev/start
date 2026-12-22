@@ -1,6 +1,6 @@
 # start: what the code can't show
 
-A personal browser start page. Commands, layout and how to add a card are in `AGENTS.md` and `README.md`.
+A personal browser start page. Commands, layout and how to add a card are covered by `README.md` and `AGENTS.md`.
 
 - Coolify deploys from `main` on each merge. Commits marked `[skip ci]` don't deploy.
 - Saved settings live on a persistent volume at `/app/data`; losing it loses them.
