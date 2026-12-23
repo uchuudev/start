@@ -1,8 +1,8 @@
-import ICAL from 'ical.js';
 import { XMLParser } from 'fast-xml-parser';
 
 import type { CalendarEvent, CalendarSection } from '../../src/types/dashboard';
 
+import { eventsFromIcs, normalizeTimeZone } from './calendar-events';
 import { ensureOk, getEnv, getEnvNumber, readyMeta, ServiceError, withTimeout, type CardEnv } from './shared';
 
 const getCalendarUrls = (env: CardEnv): string[] => {
@@ -15,70 +15,6 @@ const getCalendarUrls = (env: CardEnv): string[] => {
     .split(',')
     .map((url) => url.trim())
     .filter(Boolean);
-};
-
-const getServerTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-
-const isValidTimeZone = (timeZone: string | undefined): timeZone is string => {
-  if (!timeZone) {
-    return false;
-  }
-
-  try {
-    new Intl.DateTimeFormat('en-GB', { timeZone }).format(new Date());
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-export const normalizeTimeZone = (timeZone: string | undefined): string => (isValidTimeZone(timeZone) ? timeZone : getServerTimeZone());
-
-const getTimeZoneOffsetMs = (timeZone: string, date: Date): number => {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23'
-  }).formatToParts(date);
-  const value = (type: Intl.DateTimeFormatPartTypes): number =>
-    Number.parseInt(parts.find((part) => part.type === type)?.value ?? '0', 10);
-  const zonedAsUtc = Date.UTC(value('year'), value('month') - 1, value('day'), value('hour'), value('minute'), value('second'));
-
-  return zonedAsUtc - date.getTime();
-};
-
-export const zonedTimeToDate = (time: ICAL.Time, timeZone: string): Date => {
-  let utcTime = Date.UTC(time.year, time.month - 1, time.day, time.hour, time.minute, time.second);
-  const offset = getTimeZoneOffsetMs(timeZone, new Date(utcTime));
-  utcTime -= offset;
-
-  const nextOffset = getTimeZoneOffsetMs(timeZone, new Date(utcTime));
-  if (nextOffset !== offset) {
-    utcTime += offset - nextOffset;
-  }
-
-  return new Date(utcTime);
-};
-
-const getPropertyTimeZone = (event: ICAL.Event, propertyName: 'dtstart' | 'dtend', fallbackTimeZone: string): string => {
-  const property = event.component.getFirstProperty(propertyName);
-  const timeZoneParameter = property?.getParameter('tzid');
-
-  return typeof timeZoneParameter === 'string' && isValidTimeZone(timeZoneParameter) ? timeZoneParameter : fallbackTimeZone;
-};
-
-const getEventTime = (event: ICAL.Event, propertyName: 'dtstart' | 'dtend', fallbackTimeZone: string): Date | undefined => {
-  const time = propertyName === 'dtstart' ? event.startDate : event.endDate;
-  if (!time) {
-    return undefined;
-  }
-
-  return time.zone === ICAL.Timezone.localTimezone ? zonedTimeToDate(time, getPropertyTimeZone(event, propertyName, fallbackTimeZone)) : time.toJSDate();
 };
 
 export const calendarReportBody = (start: Date, end: Date): string => {
@@ -119,76 +55,6 @@ const findValuesByLocalName = (value: unknown, localName: string, results: strin
   }
 
   return results;
-};
-
-const getEventEnd = (event: ICAL.Event, start: Date, timeZone: string): string | undefined => {
-  const duration = event.duration?.toSeconds() ?? 0;
-  if (duration > 0) {
-    return new Date(start.getTime() + duration * 1000).toISOString();
-  }
-
-  const end = getEventTime(event, 'dtend', timeZone);
-  return end ? end.toISOString() : undefined;
-};
-
-export const eventsFromIcs = (ics: string, rangeStart: Date, rangeEnd: Date, timeZone: string): CalendarEvent[] => {
-  const component = new ICAL.Component(ICAL.parse(ics));
-  const events = component.getAllSubcomponents('vevent');
-  const output: CalendarEvent[] = [];
-
-  for (const vevent of events) {
-    const event = new ICAL.Event(vevent);
-    const title = event.summary?.trim() || '(untitled)';
-    const location = event.location?.trim() || undefined;
-    const isAllDay = event.startDate?.isDate === true;
-
-    if (event.isRecurring()) {
-      const iterator = event.iterator();
-      let next = iterator.next();
-      let count = 0;
-      const eventTimeZone = getPropertyTimeZone(event, 'dtstart', timeZone);
-
-      while (next && count < 200) {
-        const startsAt = next.zone === ICAL.Timezone.localTimezone ? zonedTimeToDate(next, eventTimeZone) : next.toJSDate();
-        if (startsAt > rangeEnd) {
-          break;
-        }
-
-        if (startsAt >= rangeStart) {
-          output.push({
-            id: `${event.uid}-${startsAt.toISOString()}`,
-            title,
-            startsAt: startsAt.toISOString(),
-            endsAt: getEventEnd(event, startsAt, timeZone),
-            location,
-            allDay: isAllDay
-          });
-        }
-
-        next = iterator.next();
-        count += 1;
-      }
-
-      continue;
-    }
-
-    const startsAt = getEventTime(event, 'dtstart', timeZone);
-    const endsAt = getEventTime(event, 'dtend', timeZone);
-    if (!startsAt || startsAt > rangeEnd || (endsAt && endsAt < rangeStart)) {
-      continue;
-    }
-
-    output.push({
-      id: event.uid || `${title}-${startsAt.toISOString()}`,
-      title,
-      startsAt: startsAt.toISOString(),
-      endsAt: endsAt?.toISOString(),
-      location,
-      allDay: isAllDay
-    });
-  }
-
-  return output;
 };
 
 /** Extracts events from a CalDAV `multistatus` REPORT response. Broken calendar objects are skipped. */
@@ -232,7 +98,9 @@ const fetchCalendarUrl = async (
         'Content-Type': 'application/xml; charset=utf-8',
         Accept: 'application/xml,text/xml'
       },
-      body: calendarReportBody(start, end)
+      // Servers match all-day and floating events in a zone of their own choosing, often UTC, so ask for a day more on
+      // either side. The exact range is applied to the answer.
+      body: calendarReportBody(new Date(start.getTime() - 86_400_000), new Date(end.getTime() + 86_400_000))
     }),
     12_000,
     signal
