@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import { getDashboard, getDashboardCard, listCards } from './api';
 import { sendJson } from './headers';
-import { getSettingsStore, handleSettingsRequest, parseAllowedHosts, type SettingsStore } from './settings';
+import { checkRequestHost, getSettingsStore, handleSettingsRequest, parseAllowedHosts, type SettingsStore } from './settings';
 import { canonicalTimeZone } from './services/shared';
 
 const getRequestTimeZone = (request: IncomingMessage): string | undefined => {
@@ -27,10 +27,17 @@ export const handleApiRequest = async (
 ): Promise<void> => {
   const url = new URL(request.url ?? '/', 'http://localhost');
 
+  // Read per request: Vite loads `.env` after this module.
+  const allowedHosts = parseAllowedHosts(process.env);
+  const refused = checkRequestHost(request.headers, allowedHosts);
+  if (refused) {
+    sendJson(response, refused.status, refused.body);
+    return;
+  }
+
   if (url.pathname === '/settings' || url.pathname === '/api/settings') {
     try {
-      // Read per request: Vite loads `.env` after this module.
-      const result = await handleSettingsRequest(request, store, { allowedHosts: parseAllowedHosts(process.env) });
+      const result = await handleSettingsRequest(request, store, { allowedHosts });
       sendJson(response, result.status, result.body, result.headers);
     } catch (error) {
       console.error(error);

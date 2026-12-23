@@ -11,7 +11,7 @@ const header = (headers: IncomingHttpHeaders, name: string): string | undefined 
   return Array.isArray(value) ? value[0] : value;
 };
 
-/** `ALLOWED_HOSTS`: host names (optionally with `:port`) that may change settings, lower case; `undefined` when unset. */
+/** `ALLOWED_HOSTS`: host names (optionally with `:port`) the API answers to, lower case; `undefined` when unset. */
 export const parseAllowedHosts = (env: CardEnv): string[] | undefined => {
   const hosts = (getEnv('ALLOWED_HOSTS', env) ?? '')
     .split(',')
@@ -30,6 +30,20 @@ export const isAllowedHost = (host: string | undefined, allowedHosts: readonly s
   return allowedHosts.some((entry) => entry === value || (!/:\d+$/.test(entry) && entry === name));
 };
 
+/** Host names of the machine or container itself, which local health checks use. */
+const loopbackHosts = ['localhost', '127.0.0.1', '[::1]'];
+
+/**
+ * Host validation for every API request: with `allowedHosts` (`ALLOWED_HOSTS`), the `Host` header
+ * must be one of them or a loopback name. Returns the error response, or `null` when the request may
+ * continue. Saving settings also needs `checkWriteRequest`, which does not accept loopback names
+ * unless they are listed.
+ */
+export const checkRequestHost = (headers: IncomingHttpHeaders, allowedHosts?: readonly string[]): { status: number; body: { error: string } } | null =>
+  allowedHosts && !isAllowedHost(header(headers, 'host'), [...allowedHosts, ...loopbackHosts])
+    ? { status: 403, body: { error: 'This host name is not in ALLOWED_HOSTS.' } }
+    : null;
+
 /**
  * Guards for requests that change settings. The API has no authentication (it is meant for a
  * LAN or tailnet), so these only stop other web sites from writing through a visitor's browser:
@@ -37,7 +51,7 @@ export const isAllowedHost = (host: string | undefined, allowedHosts: readonly s
  * without a preflight that this server never answers), and a browser's `Sec-Fetch-Site` and
  * `Origin` must match the host the request was sent to. Clients without those headers (curl,
  * scripts) are allowed. With `allowedHosts` (`ALLOWED_HOSTS`), the `Host` header must also be one
- * of them, which stops DNS-rebinding pages (their requests carry the attacker's host name).
+ * of them.
  * Returns the error response, or `null` when the request may continue.
  */
 export const checkWriteRequest = (headers: IncomingHttpHeaders, allowedHosts?: readonly string[]): HttpResult | null => {

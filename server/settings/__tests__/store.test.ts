@@ -95,6 +95,27 @@ describe('settings store', () => {
     expect(contents).toEqual(['bad 2', 'bad 3', 'bad 4', 'bad 5', 'bad 6']);
   });
 
+  it('never removes the backup it just made, even when older ones have later dates', async () => {
+    for (let index = 0; index < 5; index += 1) {
+      await writeFile(path.join(dataDir, `settings.json.2999-01-0${index + 1}.bak`), 'later');
+    }
+    await writeFile(settingsFile(), 'bad');
+    await createSettingsStore({ dataDir }).read();
+    expect(await backups()).toHaveLength(5);
+    await expect(readBackup()).resolves.toBe('bad');
+  });
+
+  it('does not overwrite settings that appear after the first read (a volume mounted late)', async () => {
+    const store = createSettingsStore({ dataDir });
+    const shown = await store.read();
+    await writeFile(settingsFile(), JSON.stringify(hidden('wanikani')));
+
+    const conflict = await store.write(hidden('coolify'), { ifMatch: settingsEtag(shown.settings) }).catch((caught: unknown) => caught);
+    expect(conflict).toBeInstanceOf(SettingsConflictError);
+    expect((conflict as SettingsConflictError).current.settings).toEqual(hidden('wanikani'));
+    expect(JSON.parse(await readFile(settingsFile(), 'utf8'))).toEqual(hidden('wanikani'));
+  });
+
   it('writes only when If-Match is the current ETag', async () => {
     const store = createSettingsStore({ dataDir });
     const first = await store.read();
@@ -134,7 +155,126 @@ describe('settings store', () => {
 
     expect(JSON.parse(await readFile(settingsFile(), 'utf8'))).toEqual(hidden('wanikani'));
     expect(await readdir(dataDir)).toEqual(['settings.json']);
-    expect((await failing.read()).storage.writable).toBe(false);
+  });
+
+  it('saves again after a failed save, without a restart', async () => {
+    let full = true;
+    const fs: SettingsFileSystem = {
+      ...nodeFs,
+      rename: async (from, to) => {
+        if (full) {
+          throw Object.assign(new Error('disk full'), { code: 'ENOSPC' });
+        }
+        return nodeFs.rename(from, to);
+      }
+    };
+    const store = createSettingsStore({ dataDir, fs });
+    await expect(store.write(hidden('wanikani'))).rejects.toBeInstanceOf(SettingsStorageError);
+    // The page turns changes off while `writable` is false, so it must not stay false.
+    expect((await store.read()).storage).toEqual({ writable: true, persisted: false, recovered: false });
+
+    full = false;
+    await expect(store.write(hidden('coolify'))).resolves.toMatchObject({ storage: { writable: true, persisted: true } });
+    expect(JSON.parse(await readFile(settingsFile(), 'utf8'))).toEqual(hidden('coolify'));
+  });
+
+  it('reports an unwritable directory only while it is unwritable', async () => {
+    let writable = false;
+    const fs: SettingsFileSystem = {
+      ...nodeFs,
+      access: async () => {
+        if (!writable) {
+          throw Object.assign(new Error('read-only'), { code: 'EROFS' });
+        }
+      }
+    };
+    const store = createSettingsStore({ dataDir, fs });
+    expect((await store.read()).storage.writable).toBe(false);
+    writable = true;
+    expect((await store.read()).storage.writable).toBe(true);
+  });
+
+  describe('when the settings file cannot be read', () => {
+    /** Reading fails until `readable` is set; `renamable` false makes keeping a copy fail too. */
+    const brokenFs = (state: { readable: boolean; renamable: boolean }): SettingsFileSystem => ({
+      ...nodeFs,
+      readFile: (async (...args: Parameters<typeof nodeFs.readFile>) => {
+        if (!state.readable) {
+          throw Object.assign(new Error('input/output error'), { code: 'EIO' });
+        }
+        return nodeFs.readFile(...args);
+      }) as typeof nodeFs.readFile,
+      rename: async (from, to) => {
+        if (!state.renamable && String(from) === settingsFile()) {
+          throw Object.assign(new Error('not permitted'), { code: 'EPERM' });
+        }
+        return nodeFs.rename(from, to);
+      }
+    });
+    const original = `${JSON.stringify(hidden('wanikani'))}\n`;
+
+    it('keeps a copy before the next save replaces it', async () => {
+      await writeFile(settingsFile(), original);
+      const store = createSettingsStore({ dataDir, fs: brokenFs({ readable: false, renamable: true }) });
+      expect((await store.read()).settings).toEqual(defaultSettings());
+      // Reading alone leaves the file where it is.
+      expect(await readdir(dataDir)).toEqual(['settings.json']);
+
+      await store.write(hidden('coolify'));
+      await expect(readBackup()).resolves.toBe(original);
+      expect(JSON.parse(await readFile(settingsFile(), 'utf8'))).toEqual(hidden('coolify'));
+
+      await store.write(defaultSettings());
+      expect(await backups()).toHaveLength(1);
+    });
+
+    it.each([
+      ['unreadable', original, false],
+      ['invalid', 'not JSON', true]
+    ])('refuses to save over an %s file it cannot keep', async (_, content, readable) => {
+      await writeFile(settingsFile(), content);
+      const state = { readable, renamable: false };
+      const store = createSettingsStore({ dataDir, fs: brokenFs(state) });
+      expect((await store.read()).storage.recovered).toBe(false);
+      await expect(store.write(hidden('coolify'))).rejects.toBeInstanceOf(SettingsStorageError);
+      await expect(readFile(settingsFile(), 'utf8')).resolves.toBe(content);
+      expect(await readdir(dataDir)).toEqual(['settings.json']);
+
+      state.renamable = true;
+      await store.write(hidden('coolify'));
+      await expect(readBackup()).resolves.toBe(content);
+    });
+
+    it('puts the file back when the save fails after keeping it', async () => {
+      await writeFile(settingsFile(), original);
+      const base = brokenFs({ readable: false, renamable: true });
+      const fs: SettingsFileSystem = {
+        ...base,
+        rename: async (from, to) => {
+          if (String(from).endsWith('.tmp')) {
+            throw Object.assign(new Error('disk full'), { code: 'ENOSPC' });
+          }
+          return base.rename(from, to);
+        }
+      };
+      await expect(createSettingsStore({ dataDir, fs }).write(hidden('coolify'))).rejects.toBeInstanceOf(SettingsStorageError);
+      expect(await readdir(dataDir)).toEqual(['settings.json']);
+      await expect(readFile(settingsFile(), 'utf8')).resolves.toBe(original);
+    });
+
+    it('uses the file again when it is readable by the next save', async () => {
+      await writeFile(settingsFile(), original);
+      const state = { readable: false, renamable: true };
+      const store = createSettingsStore({ dataDir, fs: brokenFs(state) });
+      const shown = await store.read();
+      state.readable = true;
+
+      const conflict = await store.write(hidden('coolify'), { ifMatch: settingsEtag(shown.settings) }).catch((caught: unknown) => caught);
+      expect(conflict).toBeInstanceOf(SettingsConflictError);
+      expect((conflict as SettingsConflictError).current.settings).toEqual(hidden('wanikani'));
+      await expect(readFile(settingsFile(), 'utf8')).resolves.toBe(original);
+      expect(await backups()).toEqual([]);
+    });
   });
 
   it.skipIf(isRoot)('reports an unwritable DATA_DIR on read and refuses to save', async () => {

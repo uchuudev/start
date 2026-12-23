@@ -170,19 +170,37 @@ describe('ETag and If-Match', () => {
 });
 
 describe('ALLOWED_HOSTS', () => {
-  it('when set, refuses writes for other Host headers; reads still work', async () => {
+  it('when set, saves settings only for listed hosts', async () => {
     vi.stubEnv('ALLOWED_HOSTS', 'start.example.com, localhost:5173');
     await expect(put(defaultSettings())).resolves.toMatchObject({ status: 200 });
     await expect(put(defaultSettings(), { ...json, Host: 'localhost:5173' })).resolves.toMatchObject({ status: 200 });
-    const rebound = await put(defaultSettings(), { ...json, Host: 'rebind.example.net' });
-    expect(rebound.status).toBe(403);
-    expect(rebound.body.error).toMatch(/ALLOWED_HOSTS/);
+    const other = await put(defaultSettings(), { ...json, Host: 'other.example.net' });
+    expect(other.status).toBe(403);
+    expect(other.body.error).toMatch(/ALLOWED_HOSTS/);
     await expect(put(defaultSettings(), { ...json, Host: 'localhost:8080' })).resolves.toMatchObject({ status: 403 });
-    await expect(send('GET', '/api/settings', { headers: { Host: 'rebind.example.net' } })).resolves.toMatchObject({ status: 200 });
   });
 
-  it('unset: any host may write, as before', async () => {
-    await expect(put(defaultSettings(), { ...json, Host: 'rebind.example.net' })).resolves.toMatchObject({ status: 200 });
+  it.each(['/api/settings', '/api/cards', '/api/dashboard', '/api/dashboard/server', '/api/unknown', '/settings', '/cards'])(
+    'when set, reads %s only for listed hosts',
+    async (urlPath) => {
+      vi.stubGlobal('fetch', vi.fn(async () => Response.json({ rates: {} })));
+      vi.stubEnv('ALLOWED_HOSTS', 'start.example.com');
+      const refused = await send('GET', urlPath, { headers: { Host: 'other.example.net' } });
+      expect(refused).toMatchObject({ status: 403, body: { error: 'This host name is not in ALLOWED_HOSTS.' } });
+      expect(Object.keys(refused.body)).toEqual(['error']);
+      expect((await send('GET', urlPath, { headers: { Host: 'start.example.com:8443' } })).status).not.toBe(403);
+    }
+  );
+
+  it.each(['localhost:3000', '127.0.0.1:3000', '[::1]:3000', 'localhost'])('when set, local health checks (%s) can still read but not save', async (host) => {
+    vi.stubEnv('ALLOWED_HOSTS', 'start.example.com');
+    await expect(send('GET', '/api/cards', { headers: { Host: host } })).resolves.toMatchObject({ status: 200 });
+    await expect(put(defaultSettings(), { ...json, Host: host })).resolves.toMatchObject({ status: 403 });
+  });
+
+  it('unset: any host may read and save', async () => {
+    await expect(put(defaultSettings(), { ...json, Host: 'other.example.net' })).resolves.toMatchObject({ status: 200 });
+    await expect(send('GET', '/api/cards', { headers: { Host: 'other.example.net' } })).resolves.toMatchObject({ status: 200 });
   });
 
   it('parses the list and matches entries without a port on any port', () => {

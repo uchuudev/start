@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { loadCard } from '../../cards/__tests__/load-card';
 import { currencyCard } from '../../cards/currency';
-import { getCurrencyConfig, parseFrankfurter } from '../currency';
+import { formatAmount, getCurrencyConfig, parseFrankfurter } from '../currency';
 
 describe('getCurrencyConfig', () => {
   it('defaults to GBP against USD, JPY and EUR', () => {
@@ -34,6 +34,15 @@ describe('parseFrankfurter', () => {
       { currency: 'JPY', symbol: '¥', amount: '¥207', rate: 206.66 },
       { currency: 'EUR', symbol: '€', amount: '€1.20', rate: 1.1955 }
     ]);
+  });
+
+  it('shows small rates (JPY as the base) with three significant digits instead of zero', () => {
+    const section = parseFrankfurter({ base: 'JPY', rates: { GBP: 0.00484, USD: 0.00649, KRW: 9.4 } }, 'JPY', ['GBP', 'USD', 'KRW']);
+    expect(section.rates.map((rate) => rate.amount)).toEqual(['£0.00484', '$0.00649', '₩9.4']);
+  });
+
+  it('keeps two decimals from 0.1 up and none from 100 up', () => {
+    expect([0.1, 0.8537, 1, 99.5, 206.66].map((amount) => formatAmount('EUR', amount))).toEqual(['€0.10', '€0.85', '€1.00', '€99.50', '€207']);
   });
 
   it('drops missing or invalid rates', () => {

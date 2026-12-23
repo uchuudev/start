@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -165,12 +166,33 @@ const getDisk = async (): Promise<SystemSection['disk']> => {
   }
 };
 
-/** Host facts that need no I/O; also the fallback when the full metrics fail. */
+/**
+ * Memory in use, not counting disk cache the kernel gives back when programs need it. Linux reports
+ * that as `MemAvailable`; `os.freemem()` is the fallback, because some Bun versions return `MemFree`.
+ */
+export const getMemory = (meminfoPath = '/proc/meminfo'): SystemSection['memory'] => {
+  let total = os.totalmem();
+  let free = os.freemem();
+  try {
+    const meminfo = readFileSync(meminfoPath, 'utf8');
+    const bytes = (field: string): number => Number(meminfo.match(new RegExp(`^${field}:\\s+(\\d+) kB$`, 'm'))?.[1]) * 1024;
+    const memTotal = bytes('MemTotal');
+    const memAvailable = bytes('MemAvailable');
+    if (memTotal > 0 && memAvailable <= memTotal) {
+      total = memTotal;
+      free = memAvailable;
+    }
+  } catch {
+    // Not Linux: keep the values from `os`.
+  }
+
+  const used = total - free;
+  return { total, free, used, usedPercent: total > 0 ? Math.round((used / total) * 100) : 0 };
+};
+
+/** Host facts that are quick to read; also the fallback when the full metrics fail. */
 export const basicSystem = (meta: SectionMeta): SystemSection => {
   const cpus = os.cpus();
-  const totalMemory = os.totalmem();
-  const freeMemory = os.freemem();
-  const usedMemory = totalMemory - freeMemory;
 
   return {
     ...meta,
@@ -181,12 +203,7 @@ export const basicSystem = (meta: SectionMeta): SystemSection => {
     loadAverage: os.loadavg(),
     cpuCount: cpus.length,
     cpuModel: cpus[0]?.model ?? 'Unknown CPU',
-    memory: {
-      total: totalMemory,
-      free: freeMemory,
-      used: usedMemory,
-      usedPercent: totalMemory > 0 ? Math.round((usedMemory / totalMemory) * 100) : 0
-    },
+    memory: getMemory(),
     nodeVersion: process.version
   };
 };
