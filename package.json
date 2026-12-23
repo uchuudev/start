@@ -3,6 +3,7 @@
   "private": true,
   "version": "11.0.0",
   "type": "module",
+  "packageManager": "bun@1.4.5",
   "engines": {
     "bun": ">=1.2.0",
     "node": ">=22.12.0"

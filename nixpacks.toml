@@ -1,14 +1,32 @@
+# Used by Coolify for every deploy. A build that fails leaves the running app alone.
+
 [phases.setup]
-nixpkgsArchive = '51ad838b03a05b1de6f9f2a0fffecee64a9788ee'
-nixPkgs = ['bun']
+# The nixpkgs commit decides the Bun version: it must have the one in "packageManager" in package.json.
+# Find a commit for another version by searching the history of pkgs/by-name/bu/bun/package.nix in NixOS/nixpkgs.
+nixpkgsArchive = '1e69be93f90631933f1b6cb823bc985c152d2575'
+# Node runs Vitest and Vite, as in CI. Git lists the files for the private-data scan.
+nixPkgs = ['bun', 'nodejs_24', 'git']
 
 [phases.install]
-cmds = ['bun install --frozen-lockfile']
+cmds = [
+  # An older Bun ignores bun.lock without an error, so check the version and the file first.
+  '''want=$(sed -n 's/^ *"packageManager": "bun@\([^"]*\)".*/\1/p' package.json); have=$(bun --version); [ -n "$want" ] && [ "$have" = "$want" ] || { echo "Bun is $have but package.json wants '$want': update nixpkgsArchive in nixpacks.toml" >&2; exit 1; }''',
+  '''[ -f bun.lock ] || { echo "bun.lock is missing" >&2; exit 1; }''',
+  'bun install --frozen-lockfile',
+]
 cacheDirectories = ['/root/.bun/install/cache']
 
 [phases.build]
 dependsOn = ['install']
-cmds = ['bun run build']
+cmds = [
+  # The checks run as "nobody", because one test skips itself for root. It only needs to write in these two directories.
+  'chown nobody /app /app/node_modules',
+  # Coolify removes .git, which the private-data scan needs, and adds the two excluded paths, which hold its own host names.
+  '''setpriv --reuid=nobody --regid=nogroup --clear-groups sh -c "git init -q && printf '/.nixpacks/\n/docker-compose.yaml\n' >> .git/info/exclude"''',
+  # Everything CI runs, including the build into dist/. The clean environment keeps the live tokens and settings away from the tests.
+  '''setpriv --reuid=nobody --regid=nogroup --clear-groups env -i PATH="$PATH" HOME=/tmp CI=true bun run check''',
+  'rm -rf .git && chown -R root:root /app/dist && chown root:root /app /app/node_modules',
+]
 cacheDirectories = []
 
 [start]
