@@ -21,8 +21,9 @@ dependsOn = ['install']
 cmds = [
   # The checks run as "nobody", because one test skips itself for root. It only needs to write in these two directories.
   'chown nobody /app /app/node_modules',
-  # Coolify removes .git, which the private-data scan needs, and adds the two excluded paths, which hold its own host names.
-  '''setpriv --reuid=nobody --regid=nogroup --clear-groups sh -c "git init -q && printf '/.nixpacks/\n/docker-compose.yaml\n' >> .git/info/exclude"''',
+  # Coolify removes .git, which the private-data scan needs. Add every file, as a file that .gitignore matches can still be committed.
+  # The excluded paths come from the build itself: the last two hold Coolify's own host names.
+  '''setpriv --reuid=nobody --regid=nogroup --clear-groups sh -c "git init -q && printf '/.nixpacks/\n/docker-compose.yaml\n' >> .git/info/exclude && git add -f . ':!node_modules' ':!.nixpacks' ':!docker-compose.yaml'"''',
   # Everything CI runs, including the build into dist/. The clean environment keeps the live tokens and settings away from the tests.
   '''setpriv --reuid=nobody --regid=nogroup --clear-groups env -i PATH="$PATH" HOME=/tmp CI=true bun run check''',
   'rm -rf .git && chown -R root:root /app/dist && chown root:root /app /app/node_modules',

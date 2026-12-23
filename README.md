@@ -120,7 +120,7 @@ The server card picks the most CPU-like sensor from Linux thermal zones and hwmo
 
 ## Deploy with Coolify (Nixpacks)
 
-The repo ships a [`nixpacks.toml`](nixpacks.toml): Coolify installs with `bun install --frozen-lockfile`, runs `bun run check` (everything CI runs, including the build) and starts `bun run start`. If the install or a check fails, the build fails and the running app stays up. Leave Coolify's own install, build and start commands empty, because they replace the ones in the file.
+The repo ships a [`nixpacks.toml`](nixpacks.toml): Coolify installs with `bun install --frozen-lockfile`, runs `bun run check` (everything CI runs, including the build) and starts `bun run start`. If the install or a check fails, the build fails and the running app stays up. Leave Coolify's own install, build and start commands empty and set no `NIXPACKS_*_CMD` variables, because they replace the commands in the file.
 
 CI and the deploy use the Bun version in `packageManager` in `package.json`. To change it, also set `nixpkgsArchive` in `nixpacks.toml` to a nixpkgs commit that has that version; the deploy stops if the two differ.
 
