@@ -48,7 +48,8 @@ export const formatAmount = (currency: string, amount: number): string => {
       style: 'currency',
       currency,
       currencyDisplay: 'narrowSymbol',
-      maximumFractionDigits: amount >= 100 ? 0 : 2
+      // Two decimals would turn a small rate (1 JPY in GBP) into zero.
+      ...(amount < 0.1 ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: amount >= 100 ? 0 : 2 })
     }).format(amount);
   } catch {
     return `${amount.toFixed(2)} ${currency}`;

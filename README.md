@@ -47,7 +47,7 @@ Everything except the theme is **shared**: it is stored on the server in `DATA_D
 }
 ```
 
-The order of `cards` is the display order; cards missing from the list (for example a card added in a newer version) appear at the end, and entries for cards this version does not know are kept but ignored. Importing an older file migrates it, including the browser-only `{"theme": …, "hiddenCards": […]}` format of earlier versions; settings saved that way in a browser are moved to the server once, the first time the page loads. If the settings file is unreadable, the page uses the defaults and keeps the bad file as `settings.json.<time>.bak` (the newest 5 are kept). If `DATA_DIR` is not writable, the settings panel says so and changes are turned off.
+The order of `cards` is the display order; cards missing from the list (for example a card added in a newer version) appear at the end, and entries for cards this version does not know are kept but ignored. Importing an older file migrates it, including the browser-only `{"theme": …, "hiddenCards": […]}` format of earlier versions; settings saved that way in a browser are moved to the server once, the first time the page loads. If the settings file is unreadable, the page uses the defaults and keeps the bad file as `settings.json.<time>.bak` (the newest 5 are kept); a file that cannot be opened at all stays in place until the next save, which keeps it the same way. If `DATA_DIR` is not writable, the settings panel says so and changes are turned off.
 
 ### API and caching
 
@@ -59,7 +59,9 @@ The page uses these endpoints (JSON):
 | `GET /api/dashboard` | The data of every configured server card that the settings do not hide, keyed by card id. |
 | `GET /api/dashboard/<id>` | One card's data, with its options from the settings; `404` for unknown cards, unconfigured cards and cards that render in the browser only (Time). |
 | `GET /api/settings` | `{ settings, storage }`: the settings document and `storage: { writable, persisted, recovered }`. |
-| `PUT /api/settings` | Saves a whole version 1 document (body as above, `Content-Type: application/json`, at most 64 KiB) and returns it like `GET`. Send the `ETag` of the last `GET` as `If-Match` to save only if nobody changed the settings since: otherwise `409` with the current settings (the page does this; without `If-Match` the save always applies). `400` with a message for invalid settings, `403` for cross-origin requests or a host not in `ALLOWED_HOSTS`, `413` too large, `415` not JSON, `503` when `DATA_DIR` is not writable. |
+| `PUT /api/settings` | Saves a whole version 1 document (body as above, `Content-Type: application/json`, at most 64 KiB) and returns it like `GET`. Send the `ETag` of the last `GET` as `If-Match` to save only if nobody changed the settings since: otherwise `409` with the current settings (the page does this; without `If-Match` the save always applies). `400` with a message for invalid settings, `403` for cross-origin requests, `413` too large, `415` not JSON, `503` when the settings could not be saved. |
+
+With `ALLOWED_HOSTS` set, every endpoint answers `403` for other host names.
 
 Each card has its own timeout; a slow or failing upstream turns into an error message in that card only. Upstream responses are cached in memory per card (Coolify 30 s, WaniKani 60 s, Calendar 90 s, Currency 1 h; Server metrics are live). After that a card is served from the cache once more while it reloads in the background (stale-while-revalidate), for at most a few minutes (6 h for currency rates); failures are never cached.
 
@@ -95,12 +97,12 @@ All variables are optional; see [`.env.example`](.env.example).
 | `PORT` | `3000` | Port for `bun run start`. |
 | `DASHBOARD_DEBUG_ERRORS` | `false` | `true` shows raw upstream error messages in the cards. Debugging only. |
 | `DATA_DIR` | `./data` | Directory for the shared settings (`settings.json`). Must be writable and, in a container, a persistent volume. |
-| `ALLOWED_HOSTS` | | Optional comma-separated `host` or `host:port` list (an entry without a port matches any port). When set, `PUT /api/settings` is refused unless the `Host` header is one of them, which blocks DNS-rebinding attacks. Unset: any host. |
+| `ALLOWED_HOSTS` | | Optional comma-separated `host` or `host:port` list (an entry without a port matches any port): the names you open the page with. When set, `/api` answers only when the `Host` header is one of them. `localhost`, `127.0.0.1` and `[::1]` can always read, but must be listed to save settings. The page's own files are served for any host. Unset: any host. |
 | `BUILD_ID` | version + start time | Sent with every `/api` response (`X-Start-Build`, and `buildId` in `/api/cards` and `/api/dashboard`). Open tabs reload once when it changes, so they pick up a new deploy. |
 | `COOLIFY_API_URL` | | Coolify base URL (`COOLIFY_URL` also works). `/api/v1` is added when missing. |
 | `COOLIFY_API_TOKEN` | | Coolify API token with read access. |
 | `COOLIFY_TAG` | | Only list resources with this tag. |
-| `COOLIFY_INCLUDE_SERVICES` | `true` | `false` lists applications only. |
+| `COOLIFY_INCLUDE_SERVICES` | `true` | `false` lists applications only. Use it when your Coolify version or token cannot list services, which the card otherwise reports as an error. |
 | `COOLIFY_TIMEOUT_MS` | `5000` | Coolify request timeout. |
 | `FASTMAIL_CALDAV_USERNAME` | | CalDAV username (`FASTMAIL_EMAIL` also works). |
 | `FASTMAIL_CALDAV_PASSWORD` | | CalDAV app password. |
@@ -128,7 +130,8 @@ CI and the deploy use the Bun version in `packageManager` in `package.json`. To 
 2. Set the port to `3000` (or set `PORT`).
 3. Add the environment variables for the cards you want. Mark tokens and passwords as secrets.
 4. Add a **persistent storage** volume for the settings, for example mounted at `/app/data` (the default `DATA_DIR` inside the Nixpacks image, whose working directory is `/app`), or mount it elsewhere and set `DATA_DIR` to that path. Without a volume the settings are lost on every redeploy.
-5. Deploy. Pushes to `main` redeploy when automatic deployment is on.
+5. If you set `ALLOWED_HOSTS`, list every name you open the page with. The check uses the `Host` header, so a reverse proxy must pass the original one on. Point health checks at `/`, which answers for any host; `/api` paths also work for checks that use `localhost`.
+6. Deploy. Pushes to `main` redeploy when automatic deployment is on.
 
 To go back to an earlier version, open the application's **Rollback** page in Coolify and pick a previous image, then revert the bad commit on `main` so the next deploy does not bring it back.
 
@@ -141,7 +144,7 @@ What the API does and does not expose:
 - Tokens and passwords stay on the server. Responses never contain them, the Coolify URL, or raw upstream responses.
 - Error messages in cards are fixed, safe texts ("Coolify rejected the API token"), unless `DASHBOARD_DEBUG_ERRORS=true`.
 - `/api` only answers `GET` for a fixed list of cards; it does not proxy arbitrary URLs.
-- The only write is `PUT /api/settings`. It accepts only `Content-Type: application/json` and rejects requests whose `Origin` or `Sec-Fetch-Site` show they come from another site, so other web pages cannot change your settings through your browser. Set `ALLOWED_HOSTS` to the names you open the page with to also block DNS rebinding (a hostile page whose domain resolves to your server). No CORS headers are sent, and API responses are `Cache-Control: no-store`. Settings are validated strictly, limited to 64 KiB, and written atomically (temporary file, then rename).
+- The only write is `PUT /api/settings`. It accepts only `Content-Type: application/json` and rejects requests whose `Origin` or `Sec-Fetch-Site` show they come from another site, so other web pages cannot change your settings through your browser. Set `ALLOWED_HOSTS` to the names you open the page with to have the API answer only to those. No CORS headers are sent, and API responses are `Cache-Control: no-store`. Settings are validated strictly, limited to 64 KiB, and written atomically (temporary file, then rename).
 - Settings never contain secrets; per-card options are plain values such as currency codes and time zones.
 
 ## New-tab page in Helium

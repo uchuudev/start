@@ -8,8 +8,15 @@
     <title>Start</title>
     <script>
       // Apply the saved theme before React loads to avoid a flash of the wrong theme.
+      // Same rules as `loadTheme` in src/lib/theme.ts: the theme key, then the old settings key, then the system.
       try {
-        var theme = (JSON.parse(localStorage.getItem('start:settings') || '{}') || {}).theme;
+        var theme;
+        try {
+          theme = localStorage.getItem('start:theme');
+          if (!/^(system|light|dark)$/.test(theme)) {
+            theme = (JSON.parse(localStorage.getItem('start:settings')) || {}).theme;
+          }
+        } catch (error) {}
         var dark = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.classList.toggle('dark', dark);
         document.documentElement.style.colorScheme = dark ? 'dark' : 'light';

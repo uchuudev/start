@@ -12,7 +12,7 @@ export type SettingsStore = {
   read: () => Promise<SettingsResponse>;
   /**
    * Saves a validated document (call `validateSettings` first). Writes are serialised and atomic
-   * (temp file, fsync, rename). Rejects with `SettingsStorageError` when `dataDir` is not writable,
+   * (temp file, fsync, rename). Rejects with `SettingsStorageError` when the file cannot be saved,
    * and with `SettingsConflictError` when `ifMatch` is given and is not the current ETag.
    */
   write: (settings: SettingsDocument, options?: { ifMatch?: string }) => Promise<SettingsResponse>;
@@ -37,10 +37,10 @@ export class SettingsConflictError extends Error {
   }
 }
 
-/** Saving failed because the data directory cannot be written. The message is safe to show. */
+/** Saving failed, for example because the data directory cannot be written. The message is safe to show. */
 export class SettingsStorageError extends Error {
   constructor(options?: { cause?: unknown }) {
-    super("Settings can't be saved on this server: its data directory (DATA_DIR) is not writable.", options);
+    super("Settings can't be saved on this server. Check that its data directory (DATA_DIR) is writable and not full.", options);
     this.name = 'SettingsStorageError';
   }
 }
@@ -49,7 +49,8 @@ type State = {
   settings: SettingsDocument;
   persisted: boolean;
   recovered: boolean;
-  writable: boolean;
+  /** `settings.json` holds something that could not be read or kept yet; a save must keep it first. */
+  unkept: boolean;
 };
 
 export const settingsFileName = 'settings.json';
@@ -84,32 +85,44 @@ export const createSettingsStore = ({
 
   /**
    * Moves an unreadable file aside (`settings.json.<time>.bak`) so the next save does not overwrite
-   * the only copy, and keeps only the newest `maxSettingsBackups` backups.
+   * the only copy, and keeps only the newest `maxSettingsBackups` backups. Returns the
+   * backup's path, or `undefined` when there was no file. Rejects when the file could not be moved.
    */
-  const keepBadFile = async (reason: string): Promise<void> => {
+  const keepBadFile = async (reason: string): Promise<string | undefined> => {
     const backup = `${settingsFileName}.${new Date().toISOString().replace(/[:.]/g, '-')}.bak`;
-    console.warn(`Settings file is unreadable (${reason}); using defaults and keeping it as ${backup}`);
+    console.warn(`Settings file is unreadable (${reason}); keeping it as ${backup}`);
     try {
       await fs.rename(file, path.join(dataDir, backup));
-      const backups = (await fs.readdir(dataDir)).filter((name) => backupPattern.test(name)).sort();
-      for (const old of backups.slice(0, -maxSettingsBackups)) {
+    } catch (error) {
+      if (errorCode(error) === 'ENOENT') {
+        return undefined;
+      }
+      console.warn(`Could not keep the unreadable settings file: ${errorCode(error) ?? 'unknown error'}`);
+      throw error;
+    }
+    try {
+      const backups = (await fs.readdir(dataDir)).filter((name) => backupPattern.test(name) && name !== backup).sort();
+      // The new backup always stays, even when a wrong clock makes it look like the oldest.
+      for (const old of backups.slice(0, 1 - maxSettingsBackups)) {
         await fs.rm(path.join(dataDir, old), { force: true });
       }
     } catch (error) {
-      console.warn(`Could not keep the unreadable settings file: ${errorCode(error) ?? 'unknown error'}`);
+      console.warn(`Could not remove old settings backups: ${errorCode(error) ?? 'unknown error'}`);
     }
+    return path.join(dataDir, backup);
   };
 
   const load = async (): Promise<State> => {
-    const writable = await isWritable();
     let text: string;
     try {
       text = await fs.readFile(file, 'utf8');
     } catch (error) {
-      if (errorCode(error) !== 'ENOENT') {
+      const missing = errorCode(error) === 'ENOENT';
+      if (!missing) {
+        // Left in place, because the cause may pass; `save` tries again and keeps it if it must.
         console.warn(`Settings file could not be read: ${errorCode(error) ?? 'unknown error'}; using defaults`);
       }
-      return { settings: defaultSettings(), persisted: false, recovered: false, writable };
+      return { settings: defaultSettings(), persisted: false, recovered: false, unkept: !missing };
     }
 
     let reason: string;
@@ -120,7 +133,7 @@ export const createSettingsStore = ({
         // `readSettings` rejects deep nesting before anything recursive runs on it.
         const result = readSettings(JSON.parse(text));
         if (result.ok) {
-          return { settings: result.settings, persisted: true, recovered: false, writable };
+          return { settings: result.settings, persisted: true, recovered: false, unkept: false };
         }
         reason = result.error;
       } catch {
@@ -128,8 +141,11 @@ export const createSettingsStore = ({
       }
     }
 
-    await keepBadFile(reason);
-    return { settings: defaultSettings(), persisted: false, recovered: true, writable };
+    const kept = await keepBadFile(reason).then(
+      () => true,
+      () => false
+    );
+    return { settings: defaultSettings(), persisted: false, recovered: kept, unkept: !kept };
   };
 
   const current = (): Promise<State> => {
@@ -137,18 +153,25 @@ export const createSettingsStore = ({
     return state;
   };
 
-  const toResponse = ({ settings, persisted, recovered, writable }: State): SettingsResponse => ({
+  /** Checks `writable` every time, so a full disk or a missing volume does not turn saving off for good. */
+  const toResponse = async ({ settings, persisted, recovered }: State): Promise<SettingsResponse> => ({
     settings,
-    storage: { writable, persisted, recovered }
+    storage: { writable: await isWritable(), persisted, recovered }
   });
 
   const save = async (settings: SettingsDocument, ifMatch: string | undefined): Promise<SettingsResponse> => {
+    const known = await current();
+    if (known.unkept || (!known.persisted && !known.recovered)) {
+      // The file may be readable, or its volume mounted, by now; then its settings count, not the defaults.
+      state = load();
+    }
     const previous = await current();
     if (ifMatch !== undefined && !etagMatches(ifMatch, settingsEtag(previous.settings))) {
-      throw new SettingsConflictError(toResponse(previous));
+      throw new SettingsConflictError(await toResponse(previous));
     }
     const next = normalizeSettings(settings);
     const temp = path.join(dataDir, `.${settingsFileName}.${randomUUID()}.tmp`);
+    let backup: string | undefined;
 
     try {
       await fs.mkdir(dataDir, { recursive: true });
@@ -159,15 +182,21 @@ export const createSettingsStore = ({
       } finally {
         await handle.close();
       }
+      if (previous.unkept) {
+        backup = await keepBadFile('could not be read');
+      }
       await fs.rename(temp, file);
     } catch (error) {
       await fs.rm(temp, { force: true }).catch(() => undefined);
+      if (backup) {
+        // Nothing replaced the file, so put it back.
+        await fs.rename(backup, file).catch(() => undefined);
+      }
       console.error(`Settings could not be saved: ${errorCode(error) ?? 'unknown error'}`);
-      state = Promise.resolve({ ...previous, writable: false });
       throw new SettingsStorageError({ cause: error });
     }
 
-    const saved: State = { settings: next, persisted: true, recovered: false, writable: true };
+    const saved: State = { settings: next, persisted: true, recovered: false, unkept: false };
     state = Promise.resolve(saved);
     return toResponse(saved);
   };

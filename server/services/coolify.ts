@@ -1,6 +1,6 @@
 import type { CoolifyApp, CoolifyAppState, CoolifySection } from '../../src/types/dashboard';
 
-import { getEnv, getEnvNumber, readyMeta, ServiceError, withTimeout, type CardEnv } from './shared';
+import { errorMeta, getEnv, getEnvNumber, readyMeta, ServiceError, withTimeout, type CardEnv } from './shared';
 
 export type CoolifyConfig = {
   baseUrl: string;
@@ -204,8 +204,12 @@ export const hideCoolifyApps = (apps: CoolifyApp[], hidden: readonly string[]): 
   return keys.size ? apps.filter((app) => !keys.has(app.name.toLowerCase()) && !keys.has(uuid(app))) : apps;
 };
 
-/** Lists applications (and services) from Coolify. Throws a `ServiceError` on failure. */
+/**
+ * Lists applications (and services) from Coolify. Throws a `ServiceError` when the applications
+ * fail; when only the services fail, the applications are returned with an error status and message.
+ */
 export const loadCoolify = async (config: CoolifyConfig, signal?: AbortSignal): Promise<CoolifySection> => {
+  let meta = readyMeta();
   const [applications, services] = await Promise.all([
     requestCoolify(config, 'applications', signal).then(toCollection),
     // Services are optional: older Coolify versions or tokens without access should not hide applications.
@@ -214,13 +218,15 @@ export const loadCoolify = async (config: CoolifyConfig, signal?: AbortSignal): 
           .then(toCollection)
           .catch((error: unknown) => {
             console.warn(`Coolify services skipped: ${error instanceof Error ? error.message : 'unknown error'}`);
+            const failure = errorMeta(error, 'The Coolify services request failed.');
+            meta = { ...failure, message: `Services are missing from this list. ${failure.message}` };
             return [];
           })
       : Promise.resolve([])
   ]);
 
   return {
-    ...readyMeta(),
+    ...meta,
     apps: sortCoolifyApps([
       ...applications.map((item) => mapCoolifyResource(item, 'application')),
       ...services.map((item) => mapCoolifyResource(item, 'service'))

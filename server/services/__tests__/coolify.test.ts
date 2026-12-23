@@ -157,14 +157,19 @@ describe('coolify card', () => {
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe('https://coolify.example.com/api/v1/applications?tag=homelab');
   });
 
-  it('still shows applications when the services endpoint fails', async () => {
+  it('shows applications and an error when the services endpoint fails', async () => {
     mockFetch({
       '/api/v1/applications': () => Response.json([{ uuid: 'a1', name: 'web', status: 'running' }]),
       '/api/v1/services': () => new Response('boom', { status: 500 })
     });
 
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
     const section = await loadCard('coolify');
-    expect(section.status).toBe('ready');
+    expect(section).toMatchObject({
+      status: 'error',
+      message: 'Services are missing from this list. Coolify services request failed with HTTP 500.'
+    });
     expect(section.apps.map((app) => app.name)).toEqual(['web']);
   });
 

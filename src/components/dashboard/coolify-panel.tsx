@@ -90,6 +90,7 @@ export const CoolifyPanel = ({ data: coolify }: CoolifyPanelProps): React.JSX.El
         </div>
       </CardHeader>
       <CardContent className="@container space-y-3">
+        {apps.length && coolify?.status === 'error' ? <PanelMessage message={coolify.message ?? 'Some of Coolify is unavailable.'} /> : null}
         {apps.map((app) => (
           <AppRow key={app.id} app={app} />
         ))}
