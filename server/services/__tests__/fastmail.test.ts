@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { calendarReportBody, eventsFromIcs, normalizeTimeZone, parseCalendarMultistatus } from '../fastmail';
+import { eventsFromIcs, normalizeTimeZone } from '../calendar-events';
+import { calendarReportBody, loadCalendar, parseCalendarMultistatus } from '../fastmail';
 
 const calendar = (...events: string[]): string =>
   ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//test//EN', ...events, 'END:VCALENDAR'].join('\r\n');
@@ -154,5 +155,31 @@ describe('calendarReportBody', () => {
     const body = calendarReportBody(new Date('2026-03-01T12:34:56.789Z'), new Date('2026-04-01T00:00:00Z'));
     expect(body).toContain('<c:time-range start="20260301T123456Z" end="20260401T000000Z" />');
     expect(body).toContain('<c:comp-filter name="VEVENT">');
+  });
+});
+
+describe('loadCalendar', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('asks for a day more on either side, so servers that treat all-day events as UTC still send today', async () => {
+    // 20:00 on 15 March in New York, when 15 March is already over in UTC.
+    vi.useFakeTimers({ now: new Date('2026-03-16T00:00:00Z'), toFake: ['Date'] });
+    const birthday = calendar(
+      vevent(['UID:birthday', 'SUMMARY:Birthday', 'DTSTART;VALUE=DATE:19900315', 'RRULE:FREQ=YEARLY']),
+      vevent(['UID:over', 'SUMMARY:Over', 'DTSTART:20260315T100000Z', 'DTEND:20260315T110000Z'])
+    );
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) =>
+      new Response(`<multistatus><response><calendar-data>${birthday}</calendar-data></response></multistatus>`, { status: 207 })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const section = await loadCalendar(
+      { username: 'user', password: 'password', urls: ['https://caldav.example.com/calendar/'] },
+      { lookAheadDays: 7, limit: 6 },
+      'America/New_York'
+    );
+
+    expect(fetchMock.mock.calls[0]?.[1].body).toContain('<c:time-range start="20260315T000000Z" end="20260324T000000Z" />');
+    expect(section.events.map((event) => [event.title, event.startsAt])).toEqual([['Birthday', '2026-03-15T04:00:00.000Z']]);
   });
 });
