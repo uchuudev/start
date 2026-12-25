@@ -16,7 +16,7 @@ A self-hosted start page. `README.md` covers what it does, its env variables, AP
 
 ## What the code doesn't show
 
-- The repository is public. Hostnames, addresses, local paths, usernames, email addresses, calendar URLs and tokens stay out of code, fixtures, commit messages and pull requests; use `example.com`. `bun run check` finds the recognisable ones, but not an ordinary domain name or a person's name.
+- The repository is public. Hostnames, addresses, local paths, usernames, email addresses, calendar URLs and tokens stay out of code, fixtures, commit messages and pull requests; use `example.com`. `bun run check` finds the recognisable ones, but not an ordinary domain name or a person's name. A git pre-push hook scans the commits of every push; Claude Code installs it from `.claude/settings.json`, and `README.md` has the command for a terminal.
 - Screenshots come from the sample data, never from a live page, and are not committed.
 - Merging to `main` deploys to a live page through Coolify.
 - The API has no login, because the page is only reachable on a private network. The write guards in `server/settings/http.ts` and the absence of CORS headers are what stop other websites from changing the settings.

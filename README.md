@@ -87,6 +87,7 @@ bun run start          # serve dist/ and /api on PORT (default 3000)
 Other scripts:
 
 - `bun run check`: everything CI runs (private-data scan, TypeScript, Vitest, build). `bun run typecheck`, `bun run test` and `bun run test:watch` run parts of it.
+- `echo '{}' | bun scripts/check-private.ts --hook`: installs the git pre-push hook that scans the commits of every push. Once per clone; Claude Code does it by itself. The hook needs `bun` on the `PATH`.
 - `bun run dev:sample`: the page with made-up data in every card. Reads no `.env` and saves settings in a temporary directory.
 - `bun run shots`: screenshots of the approved design and of your working tree, on desktop and phone, light and dark, compared side by side in `.shots/`. Uses Playwright's Chromium, or else an installed Google Chrome; with neither, run `bunx playwright-core install --with-deps chromium` once.
 
