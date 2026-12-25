@@ -88,8 +88,9 @@ export type WanikaniReviewBucket = {
 };
 
 export type WanikaniSection = SectionMeta & {
-  reviewsAvailable: number;
-  lessonsAvailable: number;
+  /** Left out when WaniKani could not be asked, which is not the same as 0. */
+  reviewsAvailable?: number;
+  lessonsAvailable?: number;
   nextReviewsAt?: string;
   upcomingReviews: WanikaniReviewBucket[];
 };

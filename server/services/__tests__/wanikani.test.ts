@@ -72,4 +72,22 @@ describe('wanikani card', () => {
     expect(section.message).toMatch(/WANIKANI_API_TOKEN/);
     expect(JSON.stringify(section)).not.toContain('bad-token');
   });
+
+  it.each([
+    ['an outage', () => new Response('down', { status: 503 })],
+    ['a rejected token', () => new Response('{}', { status: 401 })],
+    ['an answer without counts', () => Response.json({ error: 'maintenance' })],
+    ['a null answer', () => Response.json(null)],
+    ['a bucket without subjects', () => Response.json({ data: { lessons: [], reviews: [{ available_at: at(0) }] } })]
+  ])('gives no counts, rather than 0, for %s', async (_label, respond) => {
+    vi.stubEnv('WANIKANI_API_TOKEN', 'test-token');
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.stubGlobal('fetch', vi.fn(async () => respond()));
+
+    const section = await loadCard('wanikani');
+    expect(section.status).toBe('error');
+    expect(section.message).toBeTruthy();
+    expect(section.reviewsAvailable).toBeUndefined();
+    expect(section.lessonsAvailable).toBeUndefined();
+  });
 });

@@ -18,10 +18,16 @@ export type WanikaniSummary = {
 const countSubjects = (buckets: SummaryBucket[]): number =>
   buckets.reduce((total, bucket) => total + bucket.subject_ids.length, 0);
 
-/** Maps the WaniKani `/v2/summary` payload: buckets already available count as due reviews. */
+const areBuckets = (value: unknown): boolean =>
+  Array.isArray(value) &&
+  value.every((bucket: Partial<SummaryBucket> | null) => Array.isArray(bucket?.subject_ids) && !Number.isNaN(Date.parse(String(bucket.available_at))));
+
+/** Maps the WaniKani `/v2/summary` payload: buckets already available count as due reviews. Throws when it has no counts. */
 export const mapWanikaniSummary = (summary: WanikaniSummary, now: number): WanikaniSection => {
-  const reviews = summary.data?.reviews ?? [];
-  const lessons = summary.data?.lessons ?? [];
+  if (!areBuckets(summary?.data?.reviews) || !areBuckets(summary.data.lessons)) {
+    throw new ServiceError('WaniKani sent an unexpected answer.');
+  }
+  const { reviews, lessons } = summary.data;
   const reviewsAvailable = countSubjects(reviews.filter((bucket) => new Date(bucket.available_at).getTime() <= now));
   const upcomingReviews = reviews
     .filter((bucket) => bucket.subject_ids.length > 0 && new Date(bucket.available_at).getTime() > now)
@@ -35,7 +41,7 @@ export const mapWanikaniSummary = (summary: WanikaniSummary, now: number): Wanik
     ...readyMeta(),
     reviewsAvailable,
     lessonsAvailable: countSubjects(lessons.filter((bucket) => new Date(bucket.available_at).getTime() <= now)),
-    nextReviewsAt: summary.data?.next_reviews_at ?? undefined,
+    nextReviewsAt: summary.data.next_reviews_at ?? undefined,
     upcomingReviews
   };
 };

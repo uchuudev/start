@@ -18,7 +18,7 @@ export const wanikaniCard: ServerCardDefinition<'wanikani'> = {
     }
     return loadWanikani(token, Date.now(), signal);
   },
-  fallback: (meta) => ({ ...meta, reviewsAvailable: 0, lessonsAvailable: 0, upcomingReviews: [] }),
+  fallback: (meta) => ({ ...meta, upcomingReviews: [] }),
   errorMessage: 'WaniKani summary is unavailable.',
   timeoutMs: 8_000,
   cache: { ttlMs: 60_000, staleMs: 5 * 60_000 }
