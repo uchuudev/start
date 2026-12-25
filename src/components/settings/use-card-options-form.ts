@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { crossOptionError, fromOptionDraft, optionFieldEntries, toOptionDraft, type OptionDraft, type OptionField } from '@/settings';
 import type { CardId } from '@/types/cards';
@@ -10,18 +10,29 @@ export type CardOptionsFormState = {
   dirty: boolean;
   /** True when the settings store any option for this card (so "Use defaults" does something). */
   customised: boolean;
-  /** Validates and saves; only fields that differ from the default are stored. */
+  /** Validates and saves the edited fields; one set to its default is no longer stored. */
   submit: () => Promise<void>;
   /** Forgets the stored options, so the card uses its defaults (from env where it reads env). */
   useDefaults: () => Promise<void>;
 };
+
+/**
+ * Saves a change of the card's options, given as a function of the newest stored ones (`undefined`: back to defaults).
+ * Resolves to whether it worked.
+ */
+export type SaveCardOptions = (change: (stored: Record<string, unknown>) => Record<string, unknown> | undefined) => Promise<boolean>;
+
+/** A field the user changed, and the saved value (as JSON) they changed it from. */
+type Edit = { draft: OptionDraft; from: string };
 
 /** Option values are JSON (numbers, strings, lists, clocks built with the same key order). */
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * State of one card's options form: a text draft per field, validated on save with the same rules
- * as the server (`src/settings/option-fields.ts`).
+ * as the server (`src/settings/option-fields.ts`). Only edits are kept: every other field shows what
+ * is saved, and an edit is dropped when the saved value it was made from changes (a reset, an import
+ * or another device), so old values can never be saved back.
  */
 export const useCardOptionsForm = ({
   id,
@@ -30,77 +41,85 @@ export const useCardOptionsForm = ({
   onSave
 }: {
   id: CardId;
+  /** The options the server has confirmed. */
   stored: Record<string, unknown>;
   defaults: Record<string, unknown>;
-  /** Saves the card's options (`undefined`: back to defaults). Resolves to whether it worked. */
-  onSave: (options: Record<string, unknown> | undefined) => Promise<boolean>;
+  onSave: SaveCardOptions;
 }): CardOptionsFormState => {
   const entries = useMemo(() => optionFieldEntries(id), [id]);
-  // What is saved, as drafts. Compared by value: `stored` and `defaults` are new objects on every render.
-  const initial: Record<string, OptionDraft> = Object.fromEntries(
+  const saved: Record<string, OptionDraft> = Object.fromEntries(
     entries.map(([name, field]) => [name, toOptionDraft(field, Object.hasOwn(stored, name) ? stored[name] : defaults[name])])
   );
-  const initialKey = JSON.stringify(initial);
-  const [drafts, setDrafts] = useState<Record<string, OptionDraft>>(initial);
-  const [savedKey, setSavedKey] = useState(initialKey);
+  const [edits, setEdits] = useState<Record<string, Edit>>({});
   const [errors, setErrors] = useState<Record<string, string | null>>({});
-  const dirty = entries.some(([name]) => !same(drafts[name], initial[name]));
 
-  // Follow saved changes (from this or another device) unless the user is editing.
-  useEffect(() => {
-    if (initialKey !== savedKey) {
-      setSavedKey(initialKey);
-      if (!dirty) {
-        setDrafts(JSON.parse(initialKey) as Record<string, OptionDraft>);
-      }
+  // Removed for good during rendering, not just ignored: the old saved value may come back later.
+  const outdated = Object.keys(edits).filter((name) => edits[name]?.from !== JSON.stringify(saved[name]));
+  if (outdated.length) {
+    setEdits(Object.fromEntries(Object.entries(edits).filter(([name]) => !outdated.includes(name))));
+    setErrors({});
+  }
+
+  const drafts: Record<string, OptionDraft> = { ...saved };
+  for (const [name, edit] of Object.entries(edits)) {
+    if (!outdated.includes(name)) {
+      drafts[name] = edit.draft;
     }
-  }, [initialKey, savedKey, dirty]);
+  }
+  const edited = entries.map(([name]) => name).filter((name) => !same(drafts[name], saved[name]));
 
-  const validate = (): { ok: boolean; values: Record<string, unknown>; normalized: Record<string, OptionDraft> } => {
-    const values: Record<string, unknown> = {};
-    const effective: Record<string, unknown> = { ...defaults };
-    const normalized: Record<string, OptionDraft> = {};
+  const validate = (): { ok: boolean; values: Record<string, unknown> } => {
+    const values: Record<string, unknown> = { ...defaults };
     const nextErrors: Record<string, string | null> = {};
     for (const [name, field] of entries) {
       const result = fromOptionDraft(field, drafts[name] ?? '');
       nextErrors[name] = result.ok ? null : result.error;
       if (result.ok) {
-        effective[name] = result.value;
-        normalized[name] = toOptionDraft(field, result.value);
-        if (!same(result.value, defaults[name])) {
-          values[name] = result.value;
-        }
+        values[name] = result.value;
       }
     }
     // Rules between fields (the currency base must not be compared with itself), once each field is valid.
-    const cross = Object.values(nextErrors).every((error) => error === null) ? crossOptionError(id, effective) : null;
+    const cross = Object.values(nextErrors).every((error) => error === null) ? crossOptionError(id, values) : null;
     if (cross) {
       const label = entries.find(([name]) => name === cross.name)?.[1].label ?? cross.name;
       nextErrors[cross.name] = cross.message(label);
     }
     setErrors(nextErrors);
-    return { ok: Object.values(nextErrors).every((error) => error === null), values, normalized };
+    return { ok: Object.values(nextErrors).every((error) => error === null), values };
   };
 
   return {
     fields: entries.map(([name, field]) => ({ name, field, draft: drafts[name] ?? '', error: errors[name] ?? null })),
     setDraft: (name, draft) => {
-      setDrafts((current) => ({ ...current, [name]: draft }));
+      setEdits((current) => ({ ...current, [name]: { draft, from: JSON.stringify(saved[name]) } }));
       setErrors((current) => (current[name] ? { ...current, [name]: null } : current));
     },
-    dirty,
+    dirty: edited.length > 0,
     customised: Object.keys(stored).length > 0,
     submit: async () => {
-      const { ok, values, normalized } = validate();
-      if (ok && (await onSave(Object.keys(values).length ? values : undefined))) {
-        // Show what was saved (trimmed, upper-cased codes).
-        setDrafts(normalized);
+      const { ok, values } = validate();
+      if (!ok) {
+        return;
+      }
+      const worked = await onSave((current) => {
+        const next = { ...current };
+        for (const name of edited) {
+          if (same(values[name], defaults[name])) {
+            delete next[name];
+          } else {
+            next[name] = values[name];
+          }
+        }
+        return Object.keys(next).length ? next : undefined;
+      });
+      if (worked) {
+        setEdits({});
       }
     },
     useDefaults: async () => {
       setErrors({});
-      if (await onSave(undefined)) {
-        setDrafts(Object.fromEntries(entries.map(([name, field]) => [name, toOptionDraft(field, defaults[name])])));
+      if (await onSave(() => undefined)) {
+        setEdits({});
       }
     }
   };

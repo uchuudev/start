@@ -27,7 +27,7 @@ export const cardListItems = (settings: SettingsDocument, cards: readonly Settin
   return orderedCards(settings).flatMap((entry) => {
     const info = byId.get(entry.id);
     return info
-      ? [{ ...info, visible: entry.visible, storedOptions: entry.options ?? {}, hasOptions: optionFieldEntries(entry.id).length > 0 }]
+      ? [{ ...info, visible: entry.visible, hasOptions: optionFieldEntries(entry.id).length > 0 }]
       : [];
   });
 };

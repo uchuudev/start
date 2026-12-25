@@ -28,7 +28,7 @@ describe('settings card list', () => {
     const items = cardListItems(settings, settingsCardInfos(catalog));
 
     expect(items.map((item) => item.id)).toEqual(['coolify', 'time', 'calendar', 'currency', 'wanikani', 'server']);
-    expect(items[0]).toMatchObject({ configured: false, storedOptions: { hidden: ['x'] }, hasOptions: true, defaultOptions: { hidden: [] } });
+    expect(items[0]).toMatchObject({ configured: false, hasOptions: true, defaultOptions: { hidden: [] } });
     expect(items[1]).toMatchObject({ id: 'time', visible: false });
     expect(items.find((item) => item.id === 'server')?.hasOptions).toBe(false);
   });

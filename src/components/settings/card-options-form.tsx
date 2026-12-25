@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import type { CardId } from '@/types/cards';
 
 import { OptionInput } from './option-input';
-import { useCardOptionsForm } from './use-card-options-form';
+import { useCardOptionsForm, type SaveCardOptions } from './use-card-options-form';
 
 export type CardOptionsFormProps = {
   id: CardId;
@@ -14,7 +14,7 @@ export type CardOptionsFormProps = {
   /** The card's defaults (from `/api/cards`). */
   defaults: Record<string, unknown>;
   disabled?: boolean;
-  onSave: (options: Record<string, unknown> | undefined) => Promise<boolean>;
+  onSave: SaveCardOptions;
 };
 
 /** The options of one card, one input per field, with Save and "Use defaults". */
