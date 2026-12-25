@@ -14,8 +14,6 @@ export type SettingsCardInfo = {
 /** One row of the card list: the card plus its state in the settings. */
 export type CardListItem = SettingsCardInfo & {
   visible: boolean;
-  /** The options the settings store for it (only the fields chosen). */
-  storedOptions: Record<string, unknown>;
   /** True when the card has options to edit. */
   hasOptions: boolean;
 };

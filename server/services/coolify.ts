@@ -1,6 +1,6 @@
 import type { CoolifyApp, CoolifyAppState, CoolifySection } from '../../src/types/dashboard';
 
-import { errorMeta, getEnv, getEnvNumber, readyMeta, ServiceError, withTimeout, type CardEnv } from './shared';
+import { errorMeta, getEnv, getEnvNumber, readyMeta, ServiceError, TimeoutError, withTimeout, type CardEnv } from './shared';
 
 export type CoolifyConfig = {
   baseUrl: string;
@@ -108,16 +108,16 @@ const toCollection = (payload: unknown): Record<string, unknown>[] => {
   return collection.filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null);
 };
 
+const timeoutError = (config: CoolifyConfig, cause: unknown): ServiceError =>
+  new ServiceError(`Coolify did not answer within ${config.timeoutMs}ms.`, { cause });
+
 const requestCoolify = async (
   config: CoolifyConfig,
-  resource: 'applications' | 'services',
+  resource: 'applications' | 'services' | 'service tags',
+  path: string,
   signal?: AbortSignal
-): Promise<unknown> => {
-  const url = new URL(`${config.baseUrl}/${resource}`);
-  if (config.tag) {
-    url.searchParams.set('tag', config.tag);
-  }
-
+): Promise<Response> => {
+  const url = `${config.baseUrl}/${path}`;
   let response: Response;
   try {
     response = await withTimeout(
@@ -136,8 +136,8 @@ const requestCoolify = async (
       signal
     );
   } catch (error) {
-    if (error instanceof Error && /timed out/.test(error.message)) {
-      throw new ServiceError(`Coolify did not answer within ${config.timeoutMs}ms.`, { cause: error });
+    if (error instanceof TimeoutError) {
+      throw timeoutError(config, error);
     }
 
     throw new ServiceError('Could not reach Coolify. Check COOLIFY_API_URL.', { cause: error });
@@ -160,16 +160,102 @@ const requestCoolify = async (
     );
   }
 
+  return response;
+};
+
+const readCollection = async (response: Response, resource: string): Promise<Record<string, unknown>[]> => {
   if (!response.ok) {
     throw new ServiceError(`Coolify ${resource} request failed with HTTP ${response.status}.`);
   }
 
+  let payload: unknown;
   try {
-    return (await response.json()) as unknown;
+    payload = await response.json();
   } catch (error) {
     throw new ServiceError('Coolify returned a non-JSON response. Check that COOLIFY_API_URL points at your Coolify instance.', {
       cause: error
     });
+  }
+  return toCollection(payload);
+};
+
+const requestApplications = async (config: CoolifyConfig, signal?: AbortSignal): Promise<Record<string, unknown>[]> => {
+  const query = config.tag ? `?${new URLSearchParams({ tag: config.tag })}` : '';
+  return readCollection(await requestCoolify(config, 'applications', `applications${query}`, signal), 'applications');
+};
+
+/** Coolify stores tag names in lower case and compares them exactly for applications, so this does too. */
+const hasTag = async (config: CoolifyConfig, service: Record<string, unknown>, signal: AbortSignal): Promise<boolean> => {
+  const uuid = encodeURIComponent(String(service.uuid));
+  const response = await requestCoolify(config, 'service tags', `services/${uuid}/tags`, signal);
+  if (response.status === 404) {
+    const { message } = (await response.json().catch(() => ({}))) as { message?: unknown };
+    if (message === 'Service not found.') {
+      // Deleted since the list was made.
+      return false;
+    }
+    throw new ServiceError('COOLIFY_TAG needs Coolify 4.2 or newer to filter services.');
+  }
+  return (await readCollection(response, 'service tags')).some((tag) => tag.name === config.tag);
+};
+
+const maxTagRequests = 8;
+
+/** Which services have the tag, remembered for a while: Coolify allows 200 requests a minute by default. */
+const tagMemoryMs = 5 * 60_000;
+const tagMemory = new Map<string, { tagged: boolean; until: number }>();
+export const forgetServiceTags = (): void => tagMemory.clear();
+
+const hasTagRemembered = async (config: CoolifyConfig, service: Record<string, unknown>, signal: AbortSignal): Promise<boolean> => {
+  const key = JSON.stringify([config.baseUrl, config.tag, service.uuid]);
+  const known = tagMemory.get(key);
+  if (known && known.until > Date.now()) {
+    return known.tagged;
+  }
+  const tagged = await hasTag(config, service, signal);
+  tagMemory.set(key, { tagged, until: Date.now() + tagMemoryMs });
+  return tagged;
+};
+
+/** Coolify's service list ignores `tag` and does not include the tags, so they are asked for one service at a time. */
+const requestServices = async (config: CoolifyConfig, signal: AbortSignal): Promise<Record<string, unknown>[]> => {
+  const services = await readCollection(await requestCoolify(config, 'services', 'services', signal), 'services');
+  if (!config.tag) {
+    return services;
+  }
+
+  for (const [key, { until }] of tagMemory) {
+    if (until <= Date.now()) {
+      tagMemory.delete(key);
+    }
+  }
+  const tagged: boolean[] = [];
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < services.length) {
+      const index = next;
+      next += 1;
+      tagged[index] = await hasTagRemembered(config, services[index] as Record<string, unknown>, signal);
+    }
+  };
+  await Promise.all(Array.from({ length: maxTagRequests }, worker));
+  return services.filter((_, index) => tagged[index]);
+};
+
+/** All service requests together get one `timeoutMs`, so slow ones cannot use up the time of the whole card. */
+const loadServices = async (config: CoolifyConfig, parent?: AbortSignal): Promise<Record<string, unknown>[]> => {
+  const stop = new AbortController();
+  try {
+    return await withTimeout(
+      (signal) => requestServices(config, AbortSignal.any([signal, stop.signal])),
+      config.timeoutMs,
+      parent
+    );
+  } catch (error) {
+    throw error instanceof TimeoutError ? timeoutError(config, error) : error;
+  } finally {
+    // After one failure the other requests are of no use.
+    stop.abort();
   }
 };
 
@@ -180,7 +266,7 @@ export const sortCoolifyApps = (apps: CoolifyApp[]): CoolifyApp[] =>
 
 /** Coolify settings from env, or `undefined` when the URL or token is missing. */
 export const coolifyConfig = (env: CardEnv): CoolifyConfig | undefined => {
-  const rawUrl = getEnv('COOLIFY_API_URL', env) ?? getEnv('COOLIFY_URL', env);
+  const rawUrl = getEnv('COOLIFY_API_URL', env);
   const token = getEnv('COOLIFY_API_TOKEN', env);
 
   if (!rawUrl || !token) {
@@ -211,17 +297,15 @@ export const hideCoolifyApps = (apps: CoolifyApp[], hidden: readonly string[]): 
 export const loadCoolify = async (config: CoolifyConfig, signal?: AbortSignal): Promise<CoolifySection> => {
   let meta = readyMeta();
   const [applications, services] = await Promise.all([
-    requestCoolify(config, 'applications', signal).then(toCollection),
+    requestApplications(config, signal),
     // Services are optional: older Coolify versions or tokens without access should not hide applications.
     config.includeServices
-      ? requestCoolify(config, 'services', signal)
-          .then(toCollection)
-          .catch((error: unknown) => {
-            console.warn(`Coolify services skipped: ${error instanceof Error ? error.message : 'unknown error'}`);
-            const failure = errorMeta(error, 'The Coolify services request failed.');
-            meta = { ...failure, message: `Services are missing from this list. ${failure.message}` };
-            return [];
-          })
+      ? loadServices(config, signal).catch((error: unknown) => {
+          console.warn(`Coolify services skipped: ${error instanceof Error ? error.message : 'unknown error'}`);
+          const failure = errorMeta(error, 'The Coolify services request failed.');
+          meta = { ...failure, message: `Services are missing from this list. ${failure.message}` };
+          return [];
+        })
       : Promise.resolve([])
   ]);
 

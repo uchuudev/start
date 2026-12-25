@@ -13,7 +13,9 @@ cmds = [
   # An older Bun ignores bun.lock without an error, so check the version and the file first.
   '''want=$(sed -n 's/^ *"packageManager": "bun@\([^"]*\)".*/\1/p' package.json); have=$(bun --version); [ -n "$want" ] && [ "$have" = "$want" ] || { echo "Bun is $have but package.json wants '$want': update nixpkgsArchive in nixpacks.toml" >&2; exit 1; }''',
   '''[ -f bun.lock ] || { echo "bun.lock is missing" >&2; exit 1; }''',
-  'bun install --frozen-lockfile',
+  # Bun opens many connections at once by default. A slow or restricted network can drop some of them, and the install then
+  # waits minutes for them to time out.
+  'BUN_CONFIG_MAX_HTTP_REQUESTS=8 bun install --frozen-lockfile',
 ]
 cacheDirectories = ['/root/.bun/install/cache']
 
@@ -24,7 +26,8 @@ cmds = [
   'chown nobody /app /app/node_modules',
   # Coolify removes .git, which the private-data scan needs. Add every file, as a file that .gitignore matches can still be committed.
   # The excluded paths come from the build itself: the last two hold Coolify's own host names.
-  '''setpriv --reuid=nobody --regid=nogroup --clear-groups sh -c "git init -q && printf '/.nixpacks/\n/docker-compose.yaml\n' >> .git/info/exclude && git add -f . ':!node_modules' ':!.nixpacks' ':!docker-compose.yaml'"''',
+  # HOME is set because Git would otherwise warn that it can't read root's settings.
+  '''HOME=/tmp setpriv --reuid=nobody --regid=nogroup --clear-groups sh -c "git init -q && printf '/.nixpacks/\n/docker-compose.yaml\n' >> .git/info/exclude && git add -f . ':!node_modules' ':!.nixpacks' ':!docker-compose.yaml'"''',
   # Everything CI runs, including the build into dist/. The clean environment keeps the live tokens and settings away from the tests.
   '''setpriv --reuid=nobody --regid=nogroup --clear-groups env -i PATH="$PATH" HOME=/tmp CI=true bun run check''',
   'rm -rf .git && chown -R root:root /app/dist && chown root:root /app /app/node_modules',

@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { loadCard } from '../../cards/__tests__/load-card';
 import { coolifyCard } from '../../cards/coolify';
-import { mapCoolifyResource, normalizeBaseUrl, parseCoolifyStatus } from '../coolify';
+import { createRegistry } from '../../cards/registry';
+import { forgetServiceTags, mapCoolifyResource, normalizeBaseUrl, parseCoolifyStatus } from '../coolify';
 
 const TOKEN = '1|test-token-value';
 
@@ -91,10 +92,21 @@ describe('mapCoolifyResource', () => {
 describe('coolify card', () => {
   it('is configured only with a URL and a token', () => {
     expect(coolifyCard.isConfigured({ COOLIFY_API_URL: 'https://coolify.example.com', COOLIFY_API_TOKEN: 'x' })).toBe(true);
-    expect(coolifyCard.isConfigured({ COOLIFY_URL: 'https://coolify.example.com', COOLIFY_API_TOKEN: 'x' })).toBe(true);
     expect(coolifyCard.isConfigured({ COOLIFY_API_URL: 'https://coolify.example.com', COOLIFY_API_TOKEN: '  ' })).toBe(false);
     expect(coolifyCard.isConfigured({ COOLIFY_API_TOKEN: 'x' })).toBe(false);
     expect(coolifyCard.isConfigured({})).toBe(false);
+  });
+
+  it('uses only COOLIFY_API_URL: without it the card is not set up and nothing is requested', async () => {
+    const env = { COOLIFY_URL: 'https://other.example.com', COOLIFY_API_TOKEN: 'x' };
+    const fetchMock = mockFetch({});
+
+    expect(coolifyCard.isConfigured(env)).toBe(false);
+    await expect(createRegistry([coolifyCard]).load('coolify', { env })).resolves.toEqual({ status: 'not-configured' });
+    await expect(
+      coolifyCard.fetch({ env, options: { hidden: [] }, timeZone: undefined, signal: new AbortController().signal })
+    ).rejects.toThrow('Coolify is not configured.');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('hides apps named in the hidden option', async () => {
@@ -155,6 +167,99 @@ describe('coolify card', () => {
     expect((await loadCard('coolify')).status).toBe('ready');
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe('https://coolify.example.com/api/v1/applications?tag=homelab');
+  });
+
+  describe('with COOLIFY_TAG', () => {
+    const applications = (): Response => Response.json([{ uuid: 'a1', name: 'web', status: 'running' }]);
+    /** As Coolify 4.2+ answers: the service list has every service, whatever the query, and no tags. */
+    const services = (...uuids: string[]) => (): Response => Response.json(uuids.map((uuid) => ({ uuid, name: `service ${uuid}`, status: 'running' })));
+    const tags = (...names: string[]) => (): Response => Response.json(names.map((name) => ({ uuid: `tag-${name}`, name })));
+
+    beforeEach(() => {
+      vi.stubEnv('COOLIFY_TAG', 'homelab');
+      forgetServiceTags();
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it('remembers the tags for 5 minutes, also when another tag request fails', async () => {
+      vi.useFakeTimers({ now: new Date('2026-06-15T09:00:00Z'), toFake: ['Date'] });
+      const first = vi.fn(tags('homelab'));
+      let second = (): Response => new Response('slow down', { status: 429 });
+      mockFetch({
+        '/api/v1/applications': applications,
+        '/api/v1/services': services('s1', 's2'),
+        '/api/v1/services/s1/tags': first,
+        '/api/v1/services/s2/tags': async () => {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          return second();
+        }
+      });
+
+      expect((await loadCard('coolify')).message).toMatch(/HTTP 429/);
+      second = tags();
+      expect((await loadCard('coolify')).apps.map((app) => app.name)).toEqual(['service s1', 'web']);
+      expect(first).toHaveBeenCalledTimes(1);
+
+      vi.setSystemTime(new Date('2026-06-15T09:05:01Z'));
+      await loadCard('coolify');
+      expect(first).toHaveBeenCalledTimes(2);
+    });
+
+    it('lists only the services with the tag', async () => {
+      mockFetch({
+        '/api/v1/applications': applications,
+        '/api/v1/services': services('s1', 's2', 's3', 's4'),
+        '/api/v1/services/s1/tags': tags('other', 'homelab'),
+        '/api/v1/services/s2/tags': tags(),
+        '/api/v1/services/s3/tags': tags('homelab-old'),
+        '/api/v1/services/s4/tags': () => Response.json({ message: 'Service not found.' }, { status: 404 })
+      });
+
+      const section = await loadCard('coolify');
+      expect(section.status).toBe('ready');
+      expect(section.apps.map((app) => app.name)).toEqual(['service s1', 'web']);
+    });
+
+    it('checks every service, a few at a time', async () => {
+      const uuids = Array.from({ length: 30 }, (_, index) => `s${index}`);
+      let running = 0;
+      let most = 0;
+      const slowTags = async (): Promise<Response> => {
+        running += 1;
+        most = Math.max(most, running);
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        running -= 1;
+        return tags('homelab')();
+      };
+      mockFetch({
+        '/api/v1/applications': applications,
+        '/api/v1/services': services(...uuids),
+        ...Object.fromEntries(uuids.map((uuid) => [`/api/v1/services/${uuid}/tags`, slowTags]))
+      });
+
+      expect((await loadCard('coolify')).apps).toHaveLength(31);
+      expect(most).toBeLessThanOrEqual(8);
+    });
+
+    it.each([
+      ['Coolify is too old to list the tags', () => Response.json({ message: 'Not found.' }, { status: 404 }), /needs Coolify 4\.2/],
+      ['a tag request fails', () => new Response('boom', { status: 500 }), /service tags request failed with HTTP 500/],
+      ['the tag requests take too long', () => new Promise<Response>(() => undefined), /did not answer within 30ms/]
+    ])('says that services are missing when %s', async (_label, respond, message) => {
+      vi.stubEnv('COOLIFY_TIMEOUT_MS', '30');
+      mockFetch({
+        '/api/v1/applications': applications,
+        '/api/v1/services': services('s1', 's2'),
+        '/api/v1/services/s1/tags': tags('homelab'),
+        '/api/v1/services/s2/tags': respond
+      });
+
+      const section = await loadCard('coolify');
+      expect(section.status).toBe('error');
+      expect(section.message).toMatch(/^Services are missing from this list\./);
+      expect(section.message).toMatch(message);
+      expect(section.apps.map((app) => app.name)).toEqual(['web']);
+    });
   });
 
   it('shows applications and an error when the services endpoint fails', async () => {

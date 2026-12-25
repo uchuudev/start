@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import type { SettingsController } from '@/hooks/use-settings';
 import { downloadSettings, parseSettingsFile } from '@/lib/settings-file';
 import type { Theme } from '@/lib/theme';
-import { defaultSettings, moveCard, setCardOptions, setCardVisible } from '@/settings';
+import { defaultSettings, moveCard, setCardOptions, setCardVisible, storedCardOptions } from '@/settings';
 
 import { BackupActions } from './backup-actions';
 import { CardList } from './card-list';
@@ -164,10 +164,11 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
                   <CardOptionsForm
                     id={item.id}
                     title={item.title}
-                    stored={item.storedOptions}
+                    // The confirmed settings, so a change that fails to save leaves the edits in the form.
+                    stored={storedCardOptions(controller.saved, item.id)}
                     defaults={item.defaultOptions as Record<string, unknown>}
                     disabled={locked}
-                    onSave={(options) => update((current) => setCardOptions(current, item.id, options))}
+                    onSave={(change) => update((current) => setCardOptions(current, item.id, change(storedCardOptions(current, item.id))))}
                   />
                 ) : (
                   <p className="text-xs text-muted-foreground">Loading options…</p>
