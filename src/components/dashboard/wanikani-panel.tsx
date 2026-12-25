@@ -3,11 +3,18 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Progress } from '@/components/ui/progress';
 import { formatRelative } from '@/lib/format';
 import type { CardProps } from '@/cards/types';
+import type { WanikaniReviewBucket } from '@/types/dashboard';
 
 type WanikaniPanelProps = CardProps<'wanikani'>;
 
 export const WanikaniPanel = ({ data: wanikani }: WanikaniPanelProps): React.JSX.Element => {
-  const maxUpcoming = Math.max(...(wanikani?.upcomingReviews.map((item) => item.count) ?? [0]), 1);
+  // The answer can be a few minutes old, so reviews that were still upcoming in it may be due by now.
+  const now = Date.now();
+  const isDue = (bucket: WanikaniReviewBucket): boolean => Date.parse(bucket.availableAt) <= now;
+  const upcoming = wanikani?.upcomingReviews.filter((bucket) => !isDue(bucket)) ?? [];
+  const nowDue = (wanikani?.upcomingReviews ?? []).filter(isDue).reduce((total, bucket) => total + bucket.count, 0);
+  const reviews = wanikani?.reviewsAvailable === undefined ? undefined : wanikani.reviewsAvailable + nowDue;
+  const maxUpcoming = Math.max(...upcoming.map((item) => item.count), 1);
 
   return (
     <Card className="dashboard-tile">
@@ -22,12 +29,12 @@ export const WanikaniPanel = ({ data: wanikani }: WanikaniPanelProps): React.JSX
       <CardContent className="space-y-4">
         <div className="rounded-md bg-muted/60 p-3">
           <p className="font-mono text-xs font-semibold uppercase text-muted-foreground">Reviews</p>
-          <p className="mt-2 text-5xl font-extrabold">{wanikani?.reviewsAvailable ?? '…'}</p>
+          <p className="mt-2 text-5xl font-extrabold">{reviews ?? (wanikani ? 'Unknown' : '…')}</p>
         </div>
 
-        {wanikani?.upcomingReviews.length ? (
+        {upcoming.length ? (
           <div className="space-y-3">
-            {wanikani.upcomingReviews.map((bucket) => (
+            {upcoming.map((bucket) => (
               <div key={bucket.availableAt}>
                 <div className="mb-1 flex items-center justify-between gap-3 text-xs">
                   <span className="font-mono text-muted-foreground">{formatRelative(bucket.availableAt)}</span>
