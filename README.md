@@ -86,7 +86,7 @@ Other scripts:
 
 - `bun run check`: everything CI runs (private-data scan, TypeScript, Vitest, build). `bun run typecheck`, `bun run test` and `bun run test:watch` run parts of it.
 - `bun run dev:sample`: the page with made-up data in every card. Reads no `.env` and saves settings in a temporary directory.
-- `bun run shots`: screenshots of the approved design and of your working tree, on desktop and phone, light and dark, compared side by side in `.shots/`. Needs Chromium once: `bunx playwright-core install --with-deps chromium`.
+- `bun run shots`: screenshots of the approved design and of your working tree, on desktop and phone, light and dark, compared side by side in `.shots/`. Uses Playwright's Chromium, or else an installed Google Chrome; with neither, run `bunx playwright-core install --with-deps chromium` once.
 
 ## Environment variables
 
