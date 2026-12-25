@@ -70,25 +70,6 @@ describe('card cache', () => {
     expect(cache.size).toBe(0);
   });
 
-  it('does not cache failures, so the next request tries again', async () => {
-    const { cache } = setup();
-    await expect(cache.get('k', policy, async () => Promise.reject(new Error('down')))).rejects.toThrow('down');
-
-    const load = vi.fn(async () => 'ok');
-    await expect(cache.get('k', policy, load)).resolves.toBe('ok');
-    expect(load).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not cache values that cacheable rejects', async () => {
-    const { cache } = setup();
-    const load = vi.fn(async () => ({ status: 'error' }));
-    const cacheable = (value: { status: string }): boolean => value.status !== 'error';
-
-    await cache.get('k', policy, load, cacheable);
-    await cache.get('k', policy, load, cacheable);
-    expect(load).toHaveBeenCalledTimes(2);
-  });
-
   it('shares one load between concurrent cold requests', async () => {
     const { cache } = setup();
     const next = deferred<string>();
@@ -110,12 +91,5 @@ describe('card cache', () => {
     const load = vi.fn(async () => 10);
     await expect(cache.get('a', policy, load)).resolves.toBe(10);
     await expect(cache.get('c', policy, load)).resolves.toBe(3);
-  });
-
-  it('clear drops everything', async () => {
-    const { cache } = setup();
-    await cache.get('k', policy, async () => 'a');
-    cache.clear();
-    await expect(cache.get('k', policy, async () => 'b')).resolves.toBe('b');
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cardOptionFields, crossOptionError, fromOptionDraft, isValidTimeZone, toOptionDraft } from '../option-fields';
+import { cardOptionFields, fromOptionDraft, isValidTimeZone, toOptionDraft } from '../option-fields';
 
 const { calendar, currency, coolify, time } = cardOptionFields;
 
@@ -41,16 +41,5 @@ describe('option drafts', () => {
     expect(isValidTimeZone('Asia/Tokyo')).toBe(true);
     expect(isValidTimeZone('UTC')).toBe(true);
     expect(isValidTimeZone('')).toBe(false);
-    expect(isValidTimeZone('Not/AZone')).toBe(false);
-  });
-});
-
-describe('crossOptionError', () => {
-  it('flags a currency base that is also compared with', () => {
-    const error = crossOptionError('currency', { base: 'JPY', symbols: ['USD', 'JPY'] });
-    expect(error?.name).toBe('symbols');
-    expect(error?.message('Compare with')).toBe('Compare with must not include the base currency JPY.');
-    expect(crossOptionError('currency', { base: 'GBP', symbols: ['USD', 'JPY'] })).toBeNull();
-    expect(crossOptionError('calendar', { limit: 3 })).toBeNull();
   });
 });

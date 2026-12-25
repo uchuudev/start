@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultSettings, maxSettingsBytes, setCardOptions, setCardVisible } from '../../../src/settings';
 import { handleApiRequest } from '../../middleware';
 import { checkWriteRequest, isAllowedHost, parseAllowedHosts } from '../http';
-import { createSettingsStore, type SettingsStore } from '../store';
+import { createSettingsStore, SettingsStorageError, type SettingsStore } from '../store';
 
 let dataDir: string;
 let store: SettingsStore;
@@ -120,7 +120,6 @@ describe('PUT /api/settings', () => {
     const failing: SettingsStore = {
       read: store.read,
       write: async () => {
-        const { SettingsStorageError } = await import('../store');
         throw new SettingsStorageError();
       }
     };
