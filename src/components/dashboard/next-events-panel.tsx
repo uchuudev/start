@@ -34,6 +34,7 @@ export const NextEventsPanel = ({ data: calendar }: NextEventsPanelProps): React
       </div>
     </CardHeader>
     <CardContent className="space-y-3">
+      {calendar?.events.length ? <PanelMessage message={calendar.message} /> : null}
       {calendar?.events.length ? (
         calendar.events.map((event) => <EventRow key={event.id} event={event} />)
       ) : (

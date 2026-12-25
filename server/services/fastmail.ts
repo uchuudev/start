@@ -36,47 +36,69 @@ export const calendarReportBody = (start: Date, end: Date): string => {
 </c:calendar-query>`;
 };
 
-const findValuesByLocalName = (value: unknown, localName: string, results: string[] = []): string[] => {
-  if (typeof value !== 'object' || value === null) {
-    return results;
-  }
+/** The child elements with this name, whatever their namespace prefix. */
+const childrenNamed = (parent: unknown, localName: string): unknown[] =>
+  typeof parent === 'object' && parent !== null
+    ? Object.entries(parent).flatMap(([key, child]) => (key.split(':').pop() === localName ? (child as unknown) : []))
+    : [];
 
-  for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
-    if (key.split(':').pop() === localName && typeof child === 'string') {
-      results.push(child);
-      continue;
-    }
+/** Every element with this name, at any depth. */
+const elementsNamed = (parent: unknown, localName: string): unknown[] =>
+  typeof parent === 'object' && parent !== null
+    ? [...childrenNamed(parent, localName), ...Object.values(parent).flat().flatMap((child) => elementsNamed(child, localName))]
+    : [];
 
-    if (Array.isArray(child)) {
-      child.forEach((item) => findValuesByLocalName(item, localName, results));
-    } else {
-      findValuesByLocalName(child, localName, results);
-    }
-  }
+/** True for the answer about the calendar itself, which some servers send along with its events. */
+const isCalendarItself = (response: unknown): boolean =>
+  childrenNamed(response, 'href').some((href) => typeof href === 'string' && href.trim().endsWith('/')) &&
+  // A failure status here means the server left events out.
+  !childrenNamed(response, 'status').some((status) => typeof status === 'string' && !/^\S+\s+2/.test(status.trim()));
 
-  return results;
+export type CalendarRead = {
+  events: CalendarEvent[];
+  /** How many calendar objects or events could not be read. */
+  unreadable: number;
 };
 
-/** Extracts events from a CalDAV `multistatus` REPORT response. Broken calendar objects are skipped. */
+/** Reads the events of a CalDAV `multistatus` REPORT response, and counts what it could not read. */
 export const parseCalendarMultistatus = (
   xml: string,
   rangeStart: Date,
   rangeEnd: Date,
   timeZone: string
-): CalendarEvent[] => {
+): CalendarRead => {
   const parser = new XMLParser({
-    ignoreAttributes: false,
-    textNodeName: '#text'
+    // Without attributes, an element with only text is always a plain string.
+    ignoreAttributes: true,
+    parseTagValue: false,
+    // Also decodes numeric references, such as `&#13;` for a line end.
+    htmlEntities: true
   });
-  const parsed = parser.parse(xml) as unknown;
+  const [multistatus] = childrenNamed(parser.parse(xml), 'multistatus');
+  if (multistatus === undefined) {
+    throw new ServiceError('The calendar server sent an unexpected answer. Check FASTMAIL_CALDAV_URL.');
+  }
 
-  return findValuesByLocalName(parsed, 'calendar-data').flatMap((ics) => {
-    try {
-      return eventsFromIcs(ics, rangeStart, rangeEnd, timeZone);
-    } catch {
-      return [];
+  let unreadable = 0;
+  const events = childrenNamed(multistatus, 'response').flatMap((response) => {
+    const objects = elementsNamed(response, 'calendar-data').filter((data) => data !== '');
+    if (!objects.length && !isCalendarItself(response)) {
+      unreadable += 1;
     }
+
+    return objects.flatMap((ics) => {
+      try {
+        return eventsFromIcs(ics as string, rangeStart, rangeEnd, timeZone, () => {
+          unreadable += 1;
+        });
+      } catch {
+        unreadable += 1;
+        return [];
+      }
+    });
   });
+
+  return { events, unreadable };
 };
 
 const fetchCalendarUrl = async (
@@ -87,7 +109,7 @@ const fetchCalendarUrl = async (
   end: Date,
   timeZone: string,
   signal?: AbortSignal
-): Promise<CalendarEvent[]> => {
+): Promise<CalendarRead> => {
   const response = await withTimeout((requestSignal) =>
     fetch(url, {
       method: 'REPORT',
@@ -150,15 +172,20 @@ export const loadCalendar = async (
   const now = new Date();
   const end = new Date(now.getTime() + lookAheadDays * 86_400_000);
 
-  const events = (
-    await Promise.all(urls.map((url) => fetchCalendarUrl(url, username, password, now, end, timeZone, signal)))
-  )
-    .flat()
+  const calendars = await Promise.all(urls.map((url) => fetchCalendarUrl(url, username, password, now, end, timeZone, signal)));
+  const unreadable = calendars.reduce((total, calendar) => total + calendar.unreadable, 0);
+  if (unreadable) {
+    console.warn(`Calendar: ${unreadable} calendar object(s) could not be read.`);
+  }
+
+  const events = calendars
+    .flatMap((calendar) => calendar.events)
     .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime())
     .slice(0, limit);
 
   return {
     ...readyMeta(),
+    ...(unreadable ? { message: 'Some events could not be read and may be missing from this list.' } : {}),
     events
   };
 };

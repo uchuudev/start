@@ -238,13 +238,40 @@ const slotOf = (moment: Moment, series: Moment | undefined): string => {
   return moment.isDate ? daySlot(moment) : `instant ${instantOf(moment)}`;
 };
 
+/** The result of `read`, or `undefined` when it throws, as ical.js does for values it cannot parse. */
+const attempt = <T>(read: () => T): T | undefined => {
+  try {
+    return read();
+  } catch {
+    return undefined;
+  }
+};
+
 /** The changed and cancelled occurrences of a series, by slot. The newest version of each wins. */
-const readOverrides = (vevents: ICAL.Component[], series: Moment | undefined, timeZone: string): Map<string, Override> => {
+const readOverrides = (
+  vevents: ICAL.Component[],
+  series: Moment | undefined,
+  timeZone: string,
+  onUnreadable: () => void
+): Map<string, Override> => {
   const overrides = new Map<string, Override>();
 
+  /** An unreadable change still replaces its occurrence, whose old time would be wrong. */
+  const readChange = (vevent: ICAL.Component): EventDetails | undefined => {
+    if (isCancelled(vevent)) {
+      return undefined;
+    }
+    const details = attempt(() => readDetails(vevent, timeZone));
+    if (!details) {
+      onUnreadable();
+    }
+    return details;
+  };
+
   for (const vevent of vevents) {
-    const original = readMoments(vevent, 'recurrence-id', series?.zone ?? timeZone)[0]?.moment;
+    const original = attempt(() => readMoments(vevent, 'recurrence-id', series?.zone ?? timeZone)[0]?.moment);
     if (!original) {
+      onUnreadable();
       continue;
     }
 
@@ -255,7 +282,7 @@ const readOverrides = (vevents: ICAL.Component[], series: Moment | undefined, ti
         original,
         sequence,
         andFuture: vevent.getFirstProperty('recurrence-id')?.getFirstParameter('range')?.toUpperCase() === 'THISANDFUTURE',
-        details: isCancelled(vevent) ? undefined : readDetails(vevent, timeZone)
+        details: readChange(vevent)
       });
     }
   }
@@ -350,8 +377,19 @@ const expandRule = (source: ICAL.Recur, start: Moment, from: number, to: number)
   return walls;
 };
 
-export const eventsFromIcs = (ics: string, rangeStart: Date, rangeEnd: Date, timeZone: string): CalendarEvent[] => {
+/** Throws when the object as a whole cannot be read; calls `onUnreadable` for each event in it that cannot. */
+export const eventsFromIcs = (
+  ics: string,
+  rangeStart: Date,
+  rangeEnd: Date,
+  timeZone: string,
+  onUnreadable: () => void = () => undefined
+): CalendarEvent[] => {
   const component = new ICAL.Component(ICAL.parse(ics) as unknown[]);
+  // ical.js accepts any text with a BEGIN and an END. An object without events is fine only when it holds something else.
+  if (component.name !== 'vcalendar' || !component.getAllSubcomponents().some(({ name }) => name !== 'vtimezone')) {
+    throw new Error('Not a calendar object');
+  }
   const output: CalendarEvent[] = [];
   const ids = new Set<string>();
 
@@ -373,9 +411,9 @@ export const eventsFromIcs = (ics: string, rangeStart: Date, rangeEnd: Date, tim
     });
   };
 
-  const addSeries = (uid: string | undefined, master: ICAL.Component | undefined, changes: ICAL.Component[], sharesUid = false): void => {
+  const expandSeries = (uid: string | undefined, master: ICAL.Component | undefined, changes: ICAL.Component[], sharesUid = false): void => {
     const details = master && readDetails(master, timeZone);
-    const overrides = readOverrides(changes, details?.start, timeZone);
+    const overrides = readOverrides(changes, details?.start, timeZone, onUnreadable);
     const idAt = (instant: number): string => `${uid ?? details?.title ?? ''}-${new Date(instant).toISOString()}`;
 
     // Changed occurrences stand on their own: they can move into the range from far outside it.
@@ -385,7 +423,11 @@ export const eventsFromIcs = (ics: string, rangeStart: Date, rangeEnd: Date, tim
       }
     }
 
-    if (!master || !details) {
+    if (!master) {
+      return;
+    }
+    if (!details) {
+      onUnreadable();
       return;
     }
 
@@ -444,6 +486,15 @@ export const eventsFromIcs = (ics: string, rangeStart: Date, rangeEnd: Date, tim
         const { start: changedStart, length: changedLength } = future.changed;
         add(future.changed, { ...changedStart, wall: toWall(instant, changedStart.zone) + future.shift }, changedLength, id);
       }
+    }
+  };
+
+  /** One unreadable event must not take the others in the object with it. */
+  const addSeries = (...series: Parameters<typeof expandSeries>): void => {
+    try {
+      expandSeries(...series);
+    } catch {
+      onUnreadable();
     }
   };
 

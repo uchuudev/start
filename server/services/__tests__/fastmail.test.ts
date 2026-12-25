@@ -133,20 +133,84 @@ ${ics
       calendar(vevent(['UID:b', 'SUMMARY:Second', 'DTSTART:20260311T090000Z', 'DTEND:20260311T100000Z']))
     );
 
-    expect(parseCalendarMultistatus(xml, rangeStart, rangeEnd, 'UTC').map((event) => event.title)).toEqual(['A & B', 'Second']);
+    expect(parseCalendarMultistatus(xml, rangeStart, rangeEnd, 'UTC').events.map((event) => event.title)).toEqual(['A & B', 'Second']);
   });
 
-  it('skips calendar objects that fail to parse', () => {
+  it('skips calendar objects that fail to parse, and counts them', () => {
     const xml = response(
       'not an ics file',
       calendar(vevent(['UID:ok', 'SUMMARY:Fine', 'DTSTART:20260310T090000Z', 'DTEND:20260310T100000Z']))
     );
 
-    expect(parseCalendarMultistatus(xml, rangeStart, rangeEnd, 'UTC').map((event) => event.id)).toEqual(['ok']);
+    const { events, unreadable } = parseCalendarMultistatus(xml, rangeStart, rangeEnd, 'UTC');
+    expect(events.map((event) => event.id)).toEqual(['ok']);
+    expect(unreadable).toBe(1);
   });
 
   it('returns nothing for an empty multistatus', () => {
-    expect(parseCalendarMultistatus(response(), rangeStart, rangeEnd, 'UTC')).toEqual([]);
+    expect(parseCalendarMultistatus(response(), rangeStart, rangeEnd, 'UTC')).toEqual({ events: [], unreadable: 0 });
+  });
+
+  const fine = calendar(vevent(['UID:ok', 'SUMMARY:Fine', 'DTSTART:20260310T090000Z', 'DTEND:20260310T100000Z']));
+  const read = (xml: string) => parseCalendarMultistatus(xml, rangeStart, rangeEnd, 'UTC');
+
+  it.each([
+    ['a namespace declaration', '<cal:calendar-data xmlns:cal="urn:ietf:params:xml:ns:caldav">'],
+    ['a content type and version', '<cal:calendar-data content-type="text/calendar" version="2.0">']
+  ])('reads calendar-data with %s', (_label, tag) => {
+    const xml = response(fine);
+    for (const text of [xml, xml.replace(/BEGIN:VCALENDAR[^<]*/, (ics) => `<![CDATA[${ics}]]>`)]) {
+      const { events, unreadable } = read(text.replace('<cal:calendar-data>', tag));
+      expect(events.map((event) => event.title)).toEqual(['Fine']);
+      expect(unreadable).toBe(0);
+    }
+  });
+
+  it.each(['&#13;\n', '&#xD;\n', '&#xd;&#xa;', '&#13;&#10;'])('reads calendar-data with line ends escaped as %j', (lineEnd) => {
+    const { events, unreadable } = read(response(fine).replaceAll('\r\n', lineEnd));
+    expect(events.map((event) => event.title)).toEqual(['Fine']);
+    expect(unreadable).toBe(0);
+  });
+
+  it('decodes text once only', () => {
+    const ics = calendar(vevent(['UID:a', 'SUMMARY:Type &#13; or &lt;', 'DTSTART:20260310T090000Z']));
+    expect(read(response(ics)).events[0]?.title).toBe('Type &#13; or &lt;');
+  });
+
+  it('keeps the other events of an object when one is unreadable', () => {
+    const ics = calendar(
+      vevent(['UID:bad', 'SUMMARY:Bad', 'DTSTART:nonsense']),
+      vevent(['UID:none', 'SUMMARY:No start']),
+      vevent(['UID:ok', 'SUMMARY:Fine', 'DTSTART:20260310T090000Z'])
+    );
+    const { events, unreadable } = read(response(ics));
+    expect(events.map((event) => event.id)).toEqual(['ok']);
+    expect(unreadable).toBe(2);
+  });
+
+  it('keeps a series when one changed occurrence is unreadable, without its old time', () => {
+    const ics = calendar(
+      vevent(['UID:s', 'SUMMARY:Daily', 'DTSTART:20260310T090000Z', 'RRULE:FREQ=DAILY;COUNT=3']),
+      vevent(['UID:s', 'SUMMARY:Moved', 'RECURRENCE-ID:20260311T090000Z', 'DTSTART:nonsense'])
+    );
+    const { events, unreadable } = read(response(ics));
+    expect(events.map((event) => event.startsAt)).toEqual(['2026-03-10T09:00:00.000Z', '2026-03-12T09:00:00.000Z']);
+    expect(unreadable).toBe(1);
+  });
+
+  it('counts events the server sent without data, but not the calendar itself', () => {
+    const empty = (href: string): string => `<d:response><d:href>${href}</d:href><d:propstat><d:prop><d:getetag/></d:prop></d:propstat></d:response>`;
+    const wrap = (...items: string[]): string => `<d:multistatus xmlns:d="DAV:">${items.join('')}</d:multistatus>`;
+    expect(read(wrap(empty('/calendar/'))).unreadable).toBe(0);
+    expect(read(wrap(empty('/calendar/'), empty('/calendar/a.ics'))).unreadable).toBe(1);
+  });
+
+  it('does not count objects that hold something other than events', () => {
+    expect(read(response(calendar('BEGIN:VTODO', 'UID:t', 'END:VTODO')))).toEqual({ events: [], unreadable: 0 });
+  });
+
+  it('refuses an answer that is not a multistatus', () => {
+    expect(() => read('<html><body>Sign in</body></html>')).toThrow(/unexpected answer/);
   });
 });
 
@@ -181,5 +245,24 @@ describe('loadCalendar', () => {
 
     expect(fetchMock.mock.calls[0]?.[1].body).toContain('<c:time-range start="20260315T000000Z" end="20260324T000000Z" />');
     expect(section.events.map((event) => [event.title, event.startsAt])).toEqual([['Birthday', '2026-03-15T04:00:00.000Z']]);
+  });
+
+  it('says that something is missing when an event cannot be read', async () => {
+    vi.useFakeTimers({ now: new Date('2026-03-16T00:00:00Z'), toFake: ['Date'] });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const item = (ics: string): string => `<response><propstat><prop><calendar-data>${ics}</calendar-data></prop></propstat></response>`;
+    const fine = item(calendar(vevent(['UID:ok', 'SUMMARY:Fine', 'DTSTART:20260317T100000Z'])));
+    const load = (body: string) => {
+      vi.stubGlobal('fetch', vi.fn(async () => new Response(`<multistatus>${body}</multistatus>`, { status: 207 })));
+      return loadCalendar({ username: 'user', password: 'password', urls: ['https://caldav.example.com/calendar/'] }, { lookAheadDays: 7, limit: 6 }, 'UTC');
+    };
+
+    const partial = await load(fine + item('Secret text'));
+    expect(partial).toMatchObject({ status: 'ready', message: 'Some events could not be read and may be missing from this list.' });
+    expect(partial.events.map((event) => event.title)).toEqual(['Fine']);
+    expect(String(warn.mock.calls)).not.toContain('Secret');
+
+    expect(await load(item('Secret text'))).toMatchObject({ events: [], message: expect.stringContaining('may be missing') });
+    expect((await load(fine)).message).toBeUndefined();
   });
 });
