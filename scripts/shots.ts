@@ -4,7 +4,8 @@
  *
  *   bun run shots [--ref <commit>]
  *
- * Needs Chromium once: `bunx playwright-core install --with-deps chromium`.
+ * Uses Playwright's Chromium, or else an installed Google Chrome. With neither, run
+ * `bunx playwright-core install --with-deps chromium` once.
  */
 import { execFile } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -57,6 +58,16 @@ const buildReference = async (ref: string, dir: string): Promise<string> => {
 const buildCurrent = async (dist: string): Promise<string> => {
   await run(root, 'bunx', 'vite', 'build', '--outDir', dist, '--emptyOutDir');
   return dist;
+};
+
+/** Starts Playwright's Chromium, or Google Chrome when that does not start. Both designs are shot with the same browser. */
+const launchBrowser = async (): Promise<Browser> => {
+  try {
+    return await chromium.launch();
+  } catch (error) {
+    // With no Chrome either, the first error is the useful one: it says how to install Chromium.
+    return await chromium.launch({ channel: 'chrome' }).catch(() => Promise.reject(error));
+  }
 };
 
 const shoot = async (browser: Browser, dist: string): Promise<Map<string, Buffer>> => {
@@ -155,7 +166,7 @@ const work = mkdtempSync(path.join(tmpdir(), 'start-shots-'));
 let browser: Browser | undefined;
 
 try {
-  browser = await chromium.launch();
+  browser = await launchBrowser();
   const [referenceDist, currentDist] = await Promise.all([
     buildReference(values.ref, path.join(work, 'reference')),
     buildCurrent(path.join(work, 'current', 'dist'))
