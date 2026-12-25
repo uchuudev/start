@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { loadCard } from '../../cards/__tests__/load-card';
 import { coolifyCard } from '../../cards/coolify';
+import { createRegistry } from '../../cards/registry';
 import { mapCoolifyResource, normalizeBaseUrl, parseCoolifyStatus } from '../coolify';
 
 const TOKEN = '1|test-token-value';
@@ -95,6 +96,18 @@ describe('coolify card', () => {
     expect(coolifyCard.isConfigured({ COOLIFY_API_URL: 'https://coolify.example.com', COOLIFY_API_TOKEN: '  ' })).toBe(false);
     expect(coolifyCard.isConfigured({ COOLIFY_API_TOKEN: 'x' })).toBe(false);
     expect(coolifyCard.isConfigured({})).toBe(false);
+  });
+
+  it('is not set up and requests nothing without an address', async () => {
+    const env = { COOLIFY_API_TOKEN: 'x' };
+    const fetchMock = mockFetch({});
+
+    expect(coolifyCard.isConfigured(env)).toBe(false);
+    await expect(createRegistry([coolifyCard]).load('coolify', { env })).resolves.toEqual({ status: 'not-configured' });
+    await expect(
+      coolifyCard.fetch({ env, options: { hidden: [] }, timeZone: undefined, signal: new AbortController().signal })
+    ).rejects.toThrow('Coolify is not configured.');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('hides apps named in the hidden option', async () => {
