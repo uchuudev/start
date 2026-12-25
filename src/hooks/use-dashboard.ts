@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { checkBuild } from '@/lib/build-id';
+import { repeatWhileVisible } from '@/lib/repeat-while-visible';
 import type { CardInfo, CardPayloads, CardsResponse, DataCardId } from '@/types/cards';
 
 type DashboardData = Partial<CardPayloads> & {
@@ -73,8 +74,9 @@ const fetchCard = async <K extends DataCardId>(id: K): Promise<CardPayloads[K]> 
 };
 
 /**
- * Loads the given server cards and refreshes them every minute. Hidden and unconfigured cards are
- * not fetched. A change of `optionsKey` (the cards' options from the settings) reloads them at once.
+ * Loads the given server cards and refreshes them every minute while the page is visible. Hidden and
+ * unconfigured cards are not fetched. A change of `optionsKey` (the cards' options from the settings)
+ * reloads them at once.
  */
 export const useDashboard = (enabled: readonly DataCardId[], optionsKey = ''): DashboardState => {
   const [data, setData] = useState<DashboardData>({ generatedAt: null });
@@ -122,14 +124,7 @@ export const useDashboard = (enabled: readonly DataCardId[], optionsKey = ''): D
     // `optionsKey` is a dependency only so that changed options reload the cards.
   }, [enabledKey, optionsKey]);
 
-  useEffect(() => {
-    void refresh();
-    const interval = window.setInterval(() => {
-      void refresh();
-    }, 60_000);
-
-    return () => window.clearInterval(interval);
-  }, [refresh]);
+  useEffect(() => repeatWhileVisible(() => void refresh(), 60_000), [refresh]);
 
   return {
     data,

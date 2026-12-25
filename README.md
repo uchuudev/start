@@ -63,6 +63,8 @@ The page uses these endpoints (JSON):
 
 With `ALLOWED_HOSTS` set, every endpoint answers `403` for other host names.
 
+An open page asks for its cards every minute while it is visible. A hidden tab asks for nothing and catches up when you return to it.
+
 Each card has its own timeout; a slow or failing upstream turns into an error message in that card only. Upstream responses are cached in memory per card (Coolify 30 s, WaniKani 60 s, Calendar 90 s, Currency 1 h; Server metrics are live). After that a card is served from the cache once more while it reloads in the background (stale-while-revalidate), for at most a few minutes (6 h for currency rates); failures are never cached.
 
 ## Quick start
