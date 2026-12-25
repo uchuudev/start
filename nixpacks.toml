@@ -4,8 +4,9 @@
 # The nixpkgs commit decides the Bun version: it must have the one in "packageManager" in package.json.
 # Find a commit for another version by searching the history of pkgs/by-name/bu/bun/package.nix in NixOS/nixpkgs.
 nixpkgsArchive = '1e69be93f90631933f1b6cb823bc985c152d2575'
-# Node runs Vitest and Vite, as in CI. Git lists the files for the private-data scan.
-nixPkgs = ['bun', 'nodejs_24', 'git']
+# Node runs Vitest and Vite, as in CI. The private-data scan uses the Git in the Nixpacks base image: the one from
+# nixpkgs brings its own Python and Perl, which would stay in the final image.
+nixPkgs = ['bun', 'nodejs_24']
 
 [phases.install]
 cmds = [
