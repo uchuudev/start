@@ -63,6 +63,8 @@ The page uses these endpoints (JSON):
 
 With `ALLOWED_HOSTS` set, every endpoint answers `403` for other host names.
 
+An open page asks for its cards every minute while it is visible. A hidden tab asks for nothing and catches up when you return to it.
+
 Each card has its own timeout; a slow or failing upstream turns into an error message in that card only. Upstream responses are cached in memory per card (Coolify 30 s, WaniKani 60 s, Calendar 90 s, Currency 1 h; Server metrics are live). After that a card is served from the cache once more while it reloads in the background (stale-while-revalidate), for at most a few minutes (6 h for currency rates); failures are never cached.
 
 ## Quick start
@@ -86,7 +88,7 @@ Other scripts:
 
 - `bun run check`: everything CI runs (private-data scan, TypeScript, Vitest, build). `bun run typecheck`, `bun run test` and `bun run test:watch` run parts of it.
 - `bun run dev:sample`: the page with made-up data in every card. Reads no `.env` and saves settings in a temporary directory.
-- `bun run shots`: screenshots of the approved design and of your working tree, on desktop and phone, light and dark, compared side by side in `.shots/`. Needs Chromium once: `bunx playwright-core install --with-deps chromium`.
+- `bun run shots`: screenshots of the approved design and of your working tree, on desktop and phone, light and dark, compared side by side in `.shots/`. Uses Playwright's Chromium, or else an installed Google Chrome; with neither, run `bunx playwright-core install --with-deps chromium` once.
 
 ## Environment variables
 
