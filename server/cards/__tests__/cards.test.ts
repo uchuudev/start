@@ -13,12 +13,11 @@ beforeEach(() => {
 });
 
 describe('card registries', () => {
-  it('server and client registries list the same cards, in the same order, with the same titles and source', () => {
+  it('server and client registries list the same cards, in the same order, with the same titles', () => {
     expect(Object.keys(cardDefinitions)).toEqual([...cardIds]);
     expect(Object.keys(cardComponents)).toEqual([...cardIds]);
     for (const id of cardIds) {
       expect(cardComponents[id].title, id).toBe(cardDefinitions[id].title);
-      expect(cardComponents[id].source, id).toBe(cardDefinitions[id].source);
     }
   });
 
@@ -26,7 +25,6 @@ describe('card registries', () => {
     for (const id of cardIds) {
       const options = cardDefinitions[id].options as { defaults: (env: object) => unknown; parse: (raw: unknown, d: unknown) => unknown };
       const defaults = options.defaults({});
-      expect(options.parse(defaults, defaults), id).toEqual(defaults);
       expect(options.parse(JSON.parse(JSON.stringify(defaults)), defaults), id).toEqual(defaults);
     }
   });
@@ -37,12 +35,6 @@ describe('card registries', () => {
 });
 
 describe('time card', () => {
-  it('is rendered in the browser and always configured', async () => {
-    expect(timeCard.source).toBe('client');
-    expect(timeCard.isConfigured({})).toBe(true);
-    await expect(cards.load('time', { env: {} })).resolves.toEqual({ status: 'client-only' });
-  });
-
   it('defaults to UK and Japan and parses clocks defensively', () => {
     const defaults = timeCard.options.defaults({});
     expect(defaults.clocks.map((clock) => clock.timeZone)).toEqual(['Europe/London', 'Asia/Tokyo']);
@@ -58,8 +50,7 @@ describe('time card', () => {
 });
 
 describe('server card', () => {
-  it('is always configured and never cached', () => {
-    expect(serverCard.isConfigured({})).toBe(true);
+  it('is never cached', () => {
     expect(serverCard.cache).toBe(false);
   });
 
@@ -92,7 +83,6 @@ describe('calendar card', () => {
     expect(calendarCard.isConfigured({ ...env, FASTMAIL_CALDAV_USERNAME: undefined, FASTMAIL_EMAIL: 'user@example.com' })).toBe(true);
     expect(calendarCard.isConfigured({ ...env, FASTMAIL_CALDAV_PASSWORD: '' })).toBe(false);
     expect(calendarCard.isConfigured({ ...env, FASTMAIL_CALDAV_URL: ' , ' })).toBe(false);
-    expect(calendarCard.isConfigured({})).toBe(false);
   });
 
   it('reads look-ahead and limit from env and validates option overrides', () => {

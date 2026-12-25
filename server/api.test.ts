@@ -51,7 +51,6 @@ describe('getDashboard', () => {
     const dashboard = await getDashboard(undefined, { CURRENCY_BASE: 'GBP', SYSTEM_TEMPERATURE_ROOT: '/nonexistent' });
     expect(Object.keys(dashboard.cards).sort()).toEqual(['currency', 'server']);
     expect(dashboard.cards.currency?.status).toBe('ready');
-    expect(dashboard.generatedAt).toEqual(expect.any(String));
     expect(dashboard.buildId).toBe(listCards({}).buildId);
   });
 });

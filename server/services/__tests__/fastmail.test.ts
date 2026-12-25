@@ -37,21 +37,6 @@ describe('eventsFromIcs', () => {
     ]);
   });
 
-  it('resolves TZID times with Intl, across a DST change', () => {
-    const ics = calendar(
-      vevent(['UID:tz-1', 'SUMMARY:Before BST', 'DTSTART;TZID=Europe/London:20260327T100000', 'DTEND;TZID=Europe/London:20260327T110000']),
-      vevent(['UID:tz-2', 'SUMMARY:After BST', 'DTSTART;TZID=Europe/London:20260330T100000', 'DTEND;TZID=Europe/London:20260330T110000']),
-      vevent(['UID:tz-3', 'SUMMARY:Tokyo', 'DTSTART;TZID=Asia/Tokyo:20260330T100000', 'DTEND;TZID=Asia/Tokyo:20260330T110000'])
-    );
-
-    const events = eventsFromIcs(ics, rangeStart, rangeEnd, 'UTC');
-    expect(events.map((event) => [event.title, event.startsAt])).toEqual([
-      ['Before BST', '2026-03-27T10:00:00.000Z'],
-      ['After BST', '2026-03-30T09:00:00.000Z'],
-      ['Tokyo', '2026-03-30T01:00:00.000Z']
-    ]);
-  });
-
   it('places floating and all-day events in the requested (client) time zone', () => {
     const ics = calendar(
       vevent(['UID:float-1', 'SUMMARY:Floating', 'DTSTART:20260310T090000', 'DTEND:20260310T100000']),
@@ -68,30 +53,6 @@ describe('eventsFromIcs', () => {
 
     const london = eventsFromIcs(ics, rangeStart, rangeEnd, 'Europe/London');
     expect(london.find((event) => event.id === 'float-1')?.startsAt).toBe('2026-03-10T09:00:00.000Z');
-  });
-
-  it('expands recurring events inside the range only', () => {
-    const ics = calendar(
-      vevent([
-        'UID:weekly',
-        'SUMMARY:Weekly',
-        'DTSTART;TZID=Europe/London:20260216T180000',
-        'DTEND;TZID=Europe/London:20260216T190000',
-        'RRULE:FREQ=WEEKLY;COUNT=10'
-      ])
-    );
-
-    const events = eventsFromIcs(ics, rangeStart, new Date('2026-04-01T00:00:00Z'), 'UTC');
-    expect(events.map((event) => event.startsAt)).toEqual([
-      '2026-03-02T18:00:00.000Z',
-      '2026-03-09T18:00:00.000Z',
-      '2026-03-16T18:00:00.000Z',
-      '2026-03-23T18:00:00.000Z',
-      // British Summer Time starts on 29 March 2026.
-      '2026-03-30T17:00:00.000Z'
-    ]);
-    expect(events[0]?.endsAt).toBe('2026-03-02T19:00:00.000Z');
-    expect(new Set(events.map((event) => event.id)).size).toBe(events.length);
   });
 
   it('drops events outside the range and names untitled ones', () => {

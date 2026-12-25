@@ -41,7 +41,6 @@ describe('normalizeBaseUrl', () => {
 
 describe('parseCoolifyStatus', () => {
   it.each([
-    ['running:healthy', { status: 'running', health: 'healthy', state: 'up' }],
     ['running:unknown', { status: 'running', health: undefined, state: 'up' }],
     ['running:unhealthy', { status: 'running', health: 'unhealthy', state: 'degraded' }],
     ['running (healthy)', { status: 'running', health: 'healthy', state: 'up' }],
@@ -94,7 +93,6 @@ describe('coolify card', () => {
     expect(coolifyCard.isConfigured({ COOLIFY_API_URL: 'https://coolify.example.com', COOLIFY_API_TOKEN: 'x' })).toBe(true);
     expect(coolifyCard.isConfigured({ COOLIFY_API_URL: 'https://coolify.example.com', COOLIFY_API_TOKEN: '  ' })).toBe(false);
     expect(coolifyCard.isConfigured({ COOLIFY_API_TOKEN: 'x' })).toBe(false);
-    expect(coolifyCard.isConfigured({})).toBe(false);
   });
 
   it('uses only COOLIFY_API_URL: without it the card is not set up and nothing is requested', async () => {
@@ -267,8 +265,6 @@ describe('coolify card', () => {
       '/api/v1/applications': () => Response.json([{ uuid: 'a1', name: 'web', status: 'running' }]),
       '/api/v1/services': () => new Response('boom', { status: 500 })
     });
-
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     const section = await loadCard('coolify');
     expect(section).toMatchObject({

@@ -102,7 +102,8 @@ describe('pushing', { timeout: 60_000 }, () => {
   });
 
   it('scans a file that .gitattributes marks as binary', () => {
-    run(`git switch -qc other && echo '*.txt binary' > .gitattributes && echo ${secret} > a.txt && git add . && git commit -qm Add && git switch -q topic`);
+    run(`git switch -qc other && echo '*.txt binary' > .gitattributes && echo ${secret} > a.txt && git add . && git commit -qm Add`);
+    // Pushed while checked out, because git reads .gitattributes from the working tree.
     expectStopped(claude('git push origin other'), 'a.txt: email address');
   });
 

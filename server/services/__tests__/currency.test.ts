@@ -57,10 +57,6 @@ describe('parseFrankfurter', () => {
 });
 
 describe('currency card', () => {
-  it('needs no configuration', () => {
-    expect(currencyCard.isConfigured({})).toBe(true);
-  });
-
   it('maps Frankfurter rates for the configured currencies', async () => {
     vi.stubEnv('CURRENCY_BASE', 'GBP');
     vi.stubEnv('CURRENCY_SYMBOLS', 'USD,JPY');

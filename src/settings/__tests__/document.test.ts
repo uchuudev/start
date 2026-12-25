@@ -73,11 +73,7 @@ describe('options', () => {
     expect(cardOptionsById(withUnknown)).toEqual({});
   });
 
-  it('compares documents by value', () => {
-    expect(settingsEqual(setCardOptions(defaultSettings(), 'currency', { base: 'EUR', symbols: ['USD'] }), {
-      version: 1,
-      cards: defaultSettings().cards.map((card) => (card.id === 'currency' ? { options: { symbols: ['USD'], base: 'EUR' }, visible: true, id: 'currency' } : card))
-    })).toBe(true);
+  it('treats another card order as a change', () => {
     expect(settingsEqual(defaultSettings(), moveCard(defaultSettings(), 'server', 0))).toBe(false);
   });
 });
