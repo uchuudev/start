@@ -1,9 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { loadCard } from '../../cards/__tests__/load-card';
 import { coolifyCard } from '../../cards/coolify';
 import { createRegistry } from '../../cards/registry';
-import { mapCoolifyResource, normalizeBaseUrl, parseCoolifyStatus } from '../coolify';
+import { forgetServiceTags, mapCoolifyResource, normalizeBaseUrl, parseCoolifyStatus } from '../coolify';
 
 const TOKEN = '1|test-token-value';
 
@@ -175,7 +175,35 @@ describe('coolify card', () => {
     const services = (...uuids: string[]) => (): Response => Response.json(uuids.map((uuid) => ({ uuid, name: `service ${uuid}`, status: 'running' })));
     const tags = (...names: string[]) => (): Response => Response.json(names.map((name) => ({ uuid: `tag-${name}`, name })));
 
-    beforeEach(() => vi.stubEnv('COOLIFY_TAG', 'homelab'));
+    beforeEach(() => {
+      vi.stubEnv('COOLIFY_TAG', 'homelab');
+      forgetServiceTags();
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it('remembers the tags for 5 minutes, also when another tag request fails', async () => {
+      vi.useFakeTimers({ now: new Date('2026-06-15T09:00:00Z'), toFake: ['Date'] });
+      const first = vi.fn(tags('homelab'));
+      let second = (): Response => new Response('slow down', { status: 429 });
+      mockFetch({
+        '/api/v1/applications': applications,
+        '/api/v1/services': services('s1', 's2'),
+        '/api/v1/services/s1/tags': first,
+        '/api/v1/services/s2/tags': async () => {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          return second();
+        }
+      });
+
+      expect((await loadCard('coolify')).message).toMatch(/HTTP 429/);
+      second = tags();
+      expect((await loadCard('coolify')).apps.map((app) => app.name)).toEqual(['service s1', 'web']);
+      expect(first).toHaveBeenCalledTimes(1);
+
+      vi.setSystemTime(new Date('2026-06-15T09:05:01Z'));
+      await loadCard('coolify');
+      expect(first).toHaveBeenCalledTimes(2);
+    });
 
     it('lists only the services with the tag', async () => {
       mockFetch({

@@ -209,6 +209,20 @@ ${ics
     expect(read(response(calendar('BEGIN:VTODO', 'UID:t', 'END:VTODO')))).toEqual({ events: [], unreadable: 0 });
   });
 
+  it('counts a series with too many repeats to work through', () => {
+    const ics = calendar(vevent(['UID:h', 'SUMMARY:Hourly', 'DTSTART:20000101T000000Z', 'RRULE:FREQ=HOURLY;COUNT=900000']));
+    expect(read(response(ics)).unreadable).toBe(1);
+  });
+
+  it('refuses an answer that was cut off', () => {
+    const xml = response(fine, fine);
+    expect(() => read(xml.slice(0, xml.indexOf('</d:response>') + '</d:response>'.length))).toThrow(/unexpected answer/);
+  });
+
+  it('accepts an empty self-closing multistatus', () => {
+    expect(read('<d:multistatus xmlns:d="DAV:"/>')).toEqual({ events: [], unreadable: 0 });
+  });
+
   it('refuses an answer that is not a multistatus', () => {
     expect(() => read('<html><body>Sign in</body></html>')).toThrow(/unexpected answer/);
   });

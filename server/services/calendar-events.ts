@@ -291,7 +291,7 @@ const readOverrides = (
 };
 
 /** Wall-clock starts that a rule produces between two wall-clock times. */
-const expandRule = (source: ICAL.Recur, start: Moment, from: number, to: number): number[] => {
+const expandRule = (source: ICAL.Recur, start: Moment, from: number, to: number, onUnreadable: () => void): number[] => {
   const rule = source.clone();
   // Counted below, because ical.js also counts occurrences that are left out here.
   rule.count = null;
@@ -372,6 +372,9 @@ const expandRule = (source: ICAL.Recur, start: Moment, from: number, to: number)
     if (wall >= from) {
       walls.push(wall);
     }
+  }
+  if (steps > MAX_RULE_STEPS) {
+    onUnreadable();
   }
 
   return walls;
@@ -458,7 +461,7 @@ export const eventsFromIcs = (
     ]);
     const occurrences: { wall: number; length?: Length }[] = [
       { wall: start.wall },
-      ...rules.flatMap((rule) => expandRule(rule, start, from, to)).map((wall) => ({ wall })),
+      ...rules.flatMap((rule) => expandRule(rule, start, from, to, onUnreadable)).map((wall) => ({ wall })),
       ...extraDates.map((extra) => ({
         wall: start.isDate ? extra.moment.wall : toWall(instantOf(extra.moment), start.zone),
         length: extra.length

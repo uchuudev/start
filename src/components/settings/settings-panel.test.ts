@@ -15,6 +15,7 @@ const createServer = (first: SettingsDocument) => {
   let settings = first;
   let version = 1;
   let broken = false;
+  let gate: Promise<void> = Promise.resolve();
   const reply = (): SettingsReply => ({ settings, etag: String(version), storage: { writable: true, persisted: true, recovered: false } }) as SettingsReply;
   return {
     get settings() {
@@ -23,12 +24,19 @@ const createServer = (first: SettingsDocument) => {
     set broken(value: boolean) {
       broken = value;
     },
+    /** Holds saves back until the returned function is called. */
+    hold: (): (() => void) => {
+      let release = (): void => undefined;
+      gate = new Promise((resolve) => (release = resolve));
+      return release;
+    },
     write: (next: SettingsDocument) => {
       settings = next;
       version += 1;
     },
     fetchSettings: async () => reply(),
     putSettings: async (next: SettingsDocument, etag?: string) => {
+      await gate;
       if (broken) {
         throw new SettingsRequestError('Not saved.', 503);
       }
@@ -140,6 +148,30 @@ describe('an options form that stays open', () => {
       await act(async () => void (await sync.reload()));
     }
     expect(input('Look-ahead (days)').value).toBe('90');
+  });
+
+  it('keeps an edit when Save is pressed twice and the save fails', async () => {
+    await open({ limit: 20 });
+    const release = server.hold();
+    server.broken = true;
+    await type('Events to show', '9');
+    await click('Save');
+    await click('Save');
+    expect(input('Events to show').value).toBe('9');
+    await act(async () => release());
+    expect(input('Events to show').value).toBe('9');
+  });
+
+  it('keeps what is typed in another field during a save', async () => {
+    await open({ limit: 20 });
+    const release = server.hold();
+    await type('Events to show', '9');
+    await click('Save');
+    await type('Look-ahead (days)', '60');
+    await act(async () => release());
+    expect(saved()).toEqual({ limit: 9 });
+    expect(input('Look-ahead (days)').value).toBe('60');
+    expect(input('Events to show').value).toBe('9');
   });
 
   it('keeps the edits when saving or resetting fails', async () => {

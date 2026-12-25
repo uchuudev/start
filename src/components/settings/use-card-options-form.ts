@@ -88,6 +88,10 @@ export const useCardOptionsForm = ({
     return { ok: Object.values(nextErrors).every((error) => error === null), values };
   };
 
+  /** Drops the edits that were just saved, but not what was typed meanwhile. */
+  const forget = (done: Record<string, Edit>): void =>
+    setEdits((current) => Object.fromEntries(Object.entries(current).filter(([name, edit]) => edit !== done[name])));
+
   return {
     fields: entries.map(([name, field]) => ({ name, field, draft: drafts[name] ?? '', error: errors[name] ?? null })),
     setDraft: (name, draft) => {
@@ -113,13 +117,13 @@ export const useCardOptionsForm = ({
         return Object.keys(next).length ? next : undefined;
       });
       if (worked) {
-        setEdits({});
+        forget(edits);
       }
     },
     useDefaults: async () => {
       setErrors({});
       if (await onSave(() => undefined)) {
-        setEdits({});
+        forget(edits);
       }
     }
   };

@@ -201,6 +201,22 @@ const hasTag = async (config: CoolifyConfig, service: Record<string, unknown>, s
 
 const maxTagRequests = 8;
 
+/** Which services have the tag, remembered for a while: Coolify allows 200 requests a minute by default. */
+const tagMemoryMs = 5 * 60_000;
+const tagMemory = new Map<string, { tagged: boolean; until: number }>();
+export const forgetServiceTags = (): void => tagMemory.clear();
+
+const hasTagRemembered = async (config: CoolifyConfig, service: Record<string, unknown>, signal: AbortSignal): Promise<boolean> => {
+  const key = JSON.stringify([config.baseUrl, config.tag, service.uuid]);
+  const known = tagMemory.get(key);
+  if (known && known.until > Date.now()) {
+    return known.tagged;
+  }
+  const tagged = await hasTag(config, service, signal);
+  tagMemory.set(key, { tagged, until: Date.now() + tagMemoryMs });
+  return tagged;
+};
+
 /** Coolify's service list ignores `tag` and does not include the tags, so they are asked for one service at a time. */
 const requestServices = async (config: CoolifyConfig, signal: AbortSignal): Promise<Record<string, unknown>[]> => {
   const services = await readCollection(await requestCoolify(config, 'services', 'services', signal), 'services');
@@ -208,13 +224,18 @@ const requestServices = async (config: CoolifyConfig, signal: AbortSignal): Prom
     return services;
   }
 
+  for (const [key, { until }] of tagMemory) {
+    if (until <= Date.now()) {
+      tagMemory.delete(key);
+    }
+  }
   const tagged: boolean[] = [];
   let next = 0;
   const worker = async (): Promise<void> => {
     while (next < services.length) {
       const index = next;
       next += 1;
-      tagged[index] = await hasTag(config, services[index] as Record<string, unknown>, signal);
+      tagged[index] = await hasTagRemembered(config, services[index] as Record<string, unknown>, signal);
     }
   };
   await Promise.all(Array.from({ length: maxTagRequests }, worker));

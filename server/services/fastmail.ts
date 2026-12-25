@@ -75,7 +75,8 @@ export const parseCalendarMultistatus = (
     htmlEntities: true
   });
   const [multistatus] = childrenNamed(parser.parse(xml), 'multistatus');
-  if (multistatus === undefined) {
+  // The parser accepts an answer that was cut off, so look for the end too.
+  if (multistatus === undefined || (multistatus !== '' && !/<\/(?:[^\s<>:]+:)?multistatus\s*>/.test(xml))) {
     throw new ServiceError('The calendar server sent an unexpected answer. Check FASTMAIL_CALDAV_URL.');
   }
 

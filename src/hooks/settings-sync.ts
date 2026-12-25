@@ -147,7 +147,11 @@ export const createSettingsSync = (api: SettingsApi, onChange: (state: SettingsS
         return Promise.resolve(false);
       }
       const next = change(latest);
-      return settingsEqual(next, latest) ? Promise.resolve(true) : save(next);
+      if (settingsEqual(next, latest)) {
+        // Nothing new, but `latest` may still be on its way: then the answer is that save's result.
+        return results.get(latest) ?? Promise.resolve(true);
+      }
+      return save(next);
     },
     reload: async () => {
       const startedAt = generation;
