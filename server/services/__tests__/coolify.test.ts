@@ -92,14 +92,13 @@ describe('mapCoolifyResource', () => {
 describe('coolify card', () => {
   it('is configured only with a URL and a token', () => {
     expect(coolifyCard.isConfigured({ COOLIFY_API_URL: 'https://coolify.example.com', COOLIFY_API_TOKEN: 'x' })).toBe(true);
-    expect(coolifyCard.isConfigured({ COOLIFY_URL: 'https://coolify.example.com', COOLIFY_API_TOKEN: 'x' })).toBe(true);
     expect(coolifyCard.isConfigured({ COOLIFY_API_URL: 'https://coolify.example.com', COOLIFY_API_TOKEN: '  ' })).toBe(false);
     expect(coolifyCard.isConfigured({ COOLIFY_API_TOKEN: 'x' })).toBe(false);
     expect(coolifyCard.isConfigured({})).toBe(false);
   });
 
-  it('is not set up and requests nothing without an address', async () => {
-    const env = { COOLIFY_API_TOKEN: 'x' };
+  it('uses only COOLIFY_API_URL: without it the card is not set up and nothing is requested', async () => {
+    const env = { COOLIFY_URL: 'https://other.example.com', COOLIFY_API_TOKEN: 'x' };
     const fetchMock = mockFetch({});
 
     expect(coolifyCard.isConfigured(env)).toBe(false);

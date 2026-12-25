@@ -180,7 +180,7 @@ export const sortCoolifyApps = (apps: CoolifyApp[]): CoolifyApp[] =>
 
 /** Coolify settings from env, or `undefined` when the URL or token is missing. */
 export const coolifyConfig = (env: CardEnv): CoolifyConfig | undefined => {
-  const rawUrl = getEnv('COOLIFY_API_URL', env) ?? getEnv('COOLIFY_URL', env);
+  const rawUrl = getEnv('COOLIFY_API_URL', env);
   const token = getEnv('COOLIFY_API_TOKEN', env);
 
   if (!rawUrl || !token) {
