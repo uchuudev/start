@@ -24,6 +24,7 @@ export const coolifyCard: ServerCardDefinition<'coolify'> = {
   },
   fallback: (meta) => ({ ...meta, apps: [] }),
   errorMessage: 'Coolify applications are unavailable.',
-  timeoutMs: 8_000,
+  // Long enough for a request to use up its own timeout, which has the more helpful message.
+  timeoutMs: (env) => Math.max(8_000, (coolifyConfig(env)?.timeoutMs ?? 0) + 1_000),
   cache: { ttlMs: 30_000, staleMs: 2 * 60_000 }
 };

@@ -302,6 +302,40 @@ describe('coolify card', () => {
     expect(section).toMatchObject({ status: 'error', message: 'Could not reach Coolify. Check COOLIFY_API_URL.' });
   });
 
+  describe('COOLIFY_TIMEOUT_MS', () => {
+    afterEach(() => vi.useRealTimers());
+
+    const answerAfter = (delayMs: number): void => {
+      vi.stubEnv('COOLIFY_INCLUDE_SERVICES', 'false');
+      mockFetch({
+        '/api/v1/applications': async () => {
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
+          return Response.json([]);
+        }
+      });
+    };
+
+    it.each([
+      ['15000', 14_000, undefined],
+      ['15000', 16_000, 'Coolify did not answer within 15000ms.'],
+      ['7999', 8_000, 'Coolify did not answer within 7999ms.'],
+      ['99999999999', 29_000, undefined],
+      ['99999999999', 31_000, 'Coolify did not answer within 30000ms.'],
+      ['0', 4_000, undefined],
+      ['-1', 6_000, 'Coolify did not answer within 5000ms.']
+    ])('%s, with an answer after %i ms', async (timeout, delay, message) => {
+      vi.useFakeTimers();
+      vi.stubEnv('COOLIFY_TIMEOUT_MS', timeout);
+      answerAfter(delay);
+
+      const loading = loadCard('coolify');
+      await vi.advanceTimersByTimeAsync(delay);
+      const section = await loading;
+      expect(section.message).toBe(message);
+      expect(section.status).toBe(message ? 'error' : 'ready');
+    });
+  });
+
   it('times out slow requests', async () => {
     vi.stubEnv('COOLIFY_TIMEOUT_MS', '20');
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => undefined)));

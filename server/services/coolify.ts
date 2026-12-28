@@ -278,6 +278,15 @@ const stateOrder: Record<CoolifyAppState, number> = { down: 0, degraded: 1, unkn
 export const sortCoolifyApps = (apps: CoolifyApp[]): CoolifyApp[] =>
   [...apps].sort((left, right) => stateOrder[left.state] - stateOrder[right.state] || left.name.localeCompare(right.name));
 
+/** Longest `COOLIFY_TIMEOUT_MS`: well under the minute after which the page asks again and drops older answers. */
+export const maxCoolifyTimeoutMs = 30_000;
+
+/** `COOLIFY_TIMEOUT_MS`; the default when it is unset or not above 0. */
+const timeoutFromEnv = (env: CardEnv): number => {
+  const timeoutMs = getEnvNumber('COOLIFY_TIMEOUT_MS', 5_000, env);
+  return timeoutMs > 0 ? Math.min(timeoutMs, maxCoolifyTimeoutMs) : 5_000;
+};
+
 /** Coolify settings from env, or `undefined` when the URL or token is missing. */
 export const coolifyConfig = (env: CardEnv): CoolifyConfig | undefined => {
   const rawUrl = getEnv('COOLIFY_API_URL', env);
@@ -291,7 +300,7 @@ export const coolifyConfig = (env: CardEnv): CoolifyConfig | undefined => {
     baseUrl: normalizeBaseUrl(rawUrl),
     token,
     tag: getEnv('COOLIFY_TAG', env),
-    timeoutMs: getEnvNumber('COOLIFY_TIMEOUT_MS', 5_000, env),
+    timeoutMs: timeoutFromEnv(env),
     includeServices: getEnv('COOLIFY_INCLUDE_SERVICES', env) !== 'false'
   };
 };

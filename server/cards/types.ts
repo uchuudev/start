@@ -52,8 +52,8 @@ export type ServerCardDefinition<K extends DataCardId> = CardBase<K> & {
   fallback(meta: SectionMeta, context: Omit<CardContext<CardOptions[K]>, 'signal'>): CardPayloads[K];
   /** Message for unexpected (non-`ServiceError`) failures. */
   errorMessage: string;
-  /** Upper bound for `fetch`, including every upstream request it makes. */
-  timeoutMs: number;
+  /** Upper bound for `fetch`, including every upstream request it makes. A function when it depends on env. */
+  timeoutMs: number | ((env: CardEnv) => number);
   /** `false` to load on every request (live metrics). */
   cache: CachePolicy | false;
   /** Set when the payload depends on the browser's time zone, so each zone gets its own cache entry. */

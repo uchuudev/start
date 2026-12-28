@@ -106,7 +106,7 @@ All variables are optional; see [`.env.example`](.env.example).
 | `COOLIFY_API_TOKEN` | | Coolify API token with read access. |
 | `COOLIFY_TAG` | | Only list applications and services with this tag, written as Coolify shows it (lower case). For services this needs Coolify 4.2 or newer and one extra request per service, repeated every 5 minutes. |
 | `COOLIFY_INCLUDE_SERVICES` | `true` | `false` lists applications only. Use it when your Coolify version or token cannot list services, which the card otherwise reports as an error. |
-| `COOLIFY_TIMEOUT_MS` | `5000` | Coolify request timeout. |
+| `COOLIFY_TIMEOUT_MS` | `5000` | Coolify request timeout in milliseconds, at most `30000`. |
 | `FASTMAIL_CALDAV_USERNAME` | | CalDAV username (`FASTMAIL_EMAIL` also works). |
 | `FASTMAIL_CALDAV_PASSWORD` | | CalDAV app password. |
 | `FASTMAIL_CALDAV_URL` | | Calendar collection URL. |
