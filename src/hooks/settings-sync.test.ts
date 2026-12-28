@@ -104,6 +104,66 @@ describe('createSettingsSync', () => {
     expect(put).toHaveBeenLastCalledWith(hidden('wanikani', other), '"e7"');
   });
 
+  it('reports a failed change as saved when the next save stores it too', async () => {
+    const firstPut = deferred<SettingsReply>();
+    const put = vi.fn<SettingsApi['putSettings']>().mockReturnValueOnce(firstPut.promise).mockImplementation(async (settings) => reply(settings, '"e3"'));
+    const sync = createSettingsSync(api({ putSettings: put }));
+    await sync.reload();
+
+    const first = sync.update((current) => hidden('wanikani', current));
+    // The first request is on its way, so it can't include the second change.
+    await vi.waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    const second = sync.update((current) => setCardVisible(current, 'server', false));
+    firstPut.reject(new SettingsRequestError('Not saved.', 503));
+
+    await expect(Promise.all([first, second])).resolves.toEqual([true, true]);
+    expect(sync.getState().saved).toEqual(setCardVisible(hidden('wanikani', hidden('coolify')), 'server', false));
+    expect(sync.getState()).toMatchObject({ error: null, saving: false });
+  });
+
+  it('reports both changes as failed when the next save fails too', async () => {
+    const firstPut = deferred<SettingsReply>();
+    const put = vi.fn<SettingsApi['putSettings']>().mockReturnValueOnce(firstPut.promise).mockRejectedValue(new SettingsRequestError('Still not saved.', 503));
+    const sync = createSettingsSync(api({ putSettings: put }));
+    await sync.reload();
+
+    const first = sync.update((current) => hidden('wanikani', current));
+    // The first request is on its way, so it can't include the second change.
+    await vi.waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    const second = sync.update((current) => setCardVisible(current, 'server', false));
+    firstPut.reject(new SettingsRequestError('Not saved.', 503));
+
+    await expect(Promise.all([first, second])).resolves.toEqual([false, false]);
+    expect(sync.getState()).toMatchObject({ settings: hidden('coolify'), saved: hidden('coolify'), error: 'Still not saved.', saving: false });
+  });
+
+  it('clears a load error once a load works again, but never a save error', async () => {
+    const down = new SettingsRequestError('The server could not be reached.', 0);
+    const fetchSettings = vi.fn<SettingsApi['fetchSettings']>().mockResolvedValue(reply(hidden('coolify')));
+    const sync = createSettingsSync(api({ fetchSettings, putSettings: async () => Promise.reject(new SettingsRequestError('Not saved.', 503)) }));
+    await sync.reload();
+
+    fetchSettings.mockRejectedValueOnce(down);
+    await sync.reload();
+    expect(sync.getState()).toMatchObject({ status: 'ready', error: down.message });
+    await sync.reload();
+    expect(sync.getState().error).toBeNull();
+
+    await sync.update((current) => hidden('wanikani', current));
+    await sync.reload();
+    expect(sync.getState().error).toBe('Not saved.');
+    fetchSettings.mockRejectedValueOnce(down);
+    await sync.reload();
+    await sync.reload();
+    expect(sync.getState().error).toBe('Not saved.');
+
+    sync.dismissError();
+    fetchSettings.mockRejectedValueOnce(down);
+    await sync.reload();
+    await sync.reload();
+    expect(sync.getState().error).toBeNull();
+  });
+
   it('rolls back a failed save and keeps the error', async () => {
     const sync = createSettingsSync(
       api({ putSettings: async () => Promise.reject(new SettingsRequestError('Settings are larger than 64 KiB.', 413)) })

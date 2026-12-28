@@ -12,7 +12,7 @@ export type SettingsNoticesProps = {
   onRetry?: () => void;
 };
 
-const noticeClass = 'rounded-md border p-2 text-xs';
+export const noticeClass = 'rounded-md border p-2 text-xs';
 
 /** Why settings can't be saved, a recovered settings file, or the last error. Renders nothing when all is well. */
 export const SettingsNotices = ({ storage, error, onDismissError, loadFailed, onRetry }: SettingsNoticesProps): React.JSX.Element | null => {

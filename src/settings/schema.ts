@@ -29,8 +29,13 @@ export type SettingsDocument = {
   cards: CardSetting[];
 };
 
-/** Upper bound for the stored document and for `PUT /api/settings` bodies. */
+/** Upper bound for a document when it is saved or imported, as compact JSON, and for `PUT /api/settings` bodies. */
 export const maxSettingsBytes = 64 * 1024;
+/**
+ * Upper bound for the stored file. It is indented and lists every card, so it can be much larger than what was saved:
+ * up to about 18 times, for short lists nested as deeply as allowed.
+ */
+export const maxSettingsFileBytes = 32 * maxSettingsBytes;
 /** Upper bound for `cards` entries, known and unknown together. */
 export const maxCardEntries = 100;
 /** How deeply the options of a card this build does not know may nest (objects and lists). */

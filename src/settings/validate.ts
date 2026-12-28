@@ -44,7 +44,7 @@ export const exceedsDepth = (value: unknown, maxDepth: number): boolean => {
  */
 const maxDocumentDepth = maxUnknownOptionsDepth + 4;
 
-/** Size of the document as UTF-8 JSON, the way it is stored. */
+/** Size of the document as compact UTF-8 JSON. */
 export const settingsByteLength = (value: unknown): number => new TextEncoder().encode(JSON.stringify(value)).length;
 
 const fail = (error: string): SettingsResult => ({ ok: false, error });
@@ -56,7 +56,7 @@ const fail = (error: string): SettingsResult => ({ ok: false, error });
  * know are accepted (their options only need to be a JSON object) and kept. Older documents go
  * through `migrateSettings` first. Returns a deep copy.
  */
-export const validateSettings = (raw: unknown): SettingsResult => {
+export const validateSettings = (raw: unknown, maxBytes = maxSettingsBytes): SettingsResult => {
   if (!isRecord(raw)) {
     return fail('Settings must be a JSON object.');
   }
@@ -77,8 +77,8 @@ export const validateSettings = (raw: unknown): SettingsResult => {
   if (exceedsDepth(raw, maxDocumentDepth)) {
     return fail(`Settings are nested too deeply: card options can be at most ${maxUnknownOptionsDepth} levels deep.`);
   }
-  if (settingsByteLength(raw) > maxSettingsBytes) {
-    return fail(`Settings are larger than ${maxSettingsBytes / 1024} KiB.`);
+  if (settingsByteLength(raw) > maxBytes) {
+    return fail(`Settings are larger than ${maxBytes / 1024} KiB.`);
   }
 
   const seen = new Set<string>();

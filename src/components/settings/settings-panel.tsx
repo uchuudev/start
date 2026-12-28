@@ -5,13 +5,13 @@ import { Button } from '@/components/ui/button';
 import type { SettingsController } from '@/hooks/use-settings';
 import { downloadSettings, parseSettingsFile } from '@/lib/settings-file';
 import type { Theme } from '@/lib/theme';
-import { defaultSettings, moveCard, setCardOptions, setCardVisible, storedCardOptions } from '@/settings';
+import { defaultSettings, moveCard, setCardOptions, setCardVisible, storedCardOptions, type SettingsDocument } from '@/settings';
 
 import { BackupActions } from './backup-actions';
 import { CardList } from './card-list';
 import { cardListItems } from './card-list-items';
 import { CardOptionsForm } from './card-options-form';
-import { SettingsNotices } from './settings-notices';
+import { noticeClass, SettingsNotices } from './settings-notices';
 import { ThemePicker } from './theme-picker';
 import type { SettingsCardInfo } from './types';
 
@@ -22,6 +22,9 @@ export type SettingsPanelProps = {
   controller: SettingsController;
   /** Every card, with title, configured flag and default options (`settingsCardInfos`). */
   cards: SettingsCardInfo[];
+  /** True when the default options could not be loaded (`/api/cards` failed). */
+  cardsFailed?: boolean;
+  onRetryCards?: () => void;
 };
 
 const sectionTitle = 'font-serif text-xl font-bold';
@@ -30,11 +33,13 @@ const sectionTitle = 'font-serif text-xl font-bold';
  * The gear button and its settings popover: theme (this device), cards (order, visibility,
  * options; shared through the server) and backup (export, import, reset).
  */
-export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: SettingsPanelProps): React.JSX.Element => {
+export const SettingsPanel = ({ theme, onThemeChange, controller, cards, cardsFailed, onRetryCards }: SettingsPanelProps): React.JSX.Element => {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
+  /** Counts imports and resets, so that a slow one does not report over a later one, even one that was refused at once. */
+  const lastAction = useRef(0);
   const panelId = useId();
   const { settings, storage, update } = controller;
   const readOnly = storage !== null && !storage.writable;
@@ -67,23 +72,33 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
     };
   }, [open]);
 
+  const saveAll = async (next: SettingsDocument, done: string, failed: string): Promise<void> => {
+    lastAction.current += 1;
+    const action = lastAction.current;
+    const saved = await update(() => next);
+    if (action === lastAction.current) {
+      setMessage(saved ? done : failed);
+    }
+  };
+
   const importText = async (text: string): Promise<void> => {
     const result = parseSettingsFile(text);
     if (!result.ok) {
+      lastAction.current += 1;
       setMessage(result.error);
       return;
     }
     if (result.theme) {
       onThemeChange(result.theme);
     }
-    setMessage((await update(() => result.settings)) ? 'Settings imported.' : 'Import failed: the settings could not be saved.');
+    await saveAll(result.settings, 'Settings imported.', 'Import failed: the settings could not be saved.');
   };
 
   const reset = async (): Promise<void> => {
     if (!window.confirm('Reset the card order, visibility and options to the defaults on every device?')) {
       return;
     }
-    setMessage((await update(() => defaultSettings())) ? 'Settings reset.' : 'Reset failed: the settings could not be saved.');
+    await saveAll(defaultSettings(), 'Settings reset.', 'Reset failed: the settings could not be saved.');
   };
 
   const items = cardListItems(settings, cards);
@@ -170,6 +185,13 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
                     disabled={locked}
                     onSave={(change) => update((current) => setCardOptions(current, item.id, change(storedCardOptions(current, item.id))))}
                   />
+                ) : cardsFailed ? (
+                  <div className={`${noticeClass} space-y-1 border-destructive/30 bg-destructive/10`} role="alert">
+                    <p>The options could not be loaded.</p>
+                    <button type="button" className="font-semibold underline underline-offset-2 pointer-coarse:min-h-11" onClick={onRetryCards}>
+                      Retry
+                    </button>
+                  </div>
                 ) : (
                   <p className="text-xs text-muted-foreground">Loading options…</p>
                 )
