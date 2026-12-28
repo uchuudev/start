@@ -65,9 +65,9 @@ export const SystemPanel = ({ data: system }: SystemPanelProps): React.JSX.Eleme
               <HardDrive className="h-4 w-4" aria-hidden="true" />
               Disk
             </div>
-            <span className="font-mono text-sm font-semibold">{system?.disk?.usedPercent ?? 0}%</span>
+            <span className="font-mono text-sm font-semibold">{system.disk ? `${system.disk.usedPercent}%` : 'n/a'}</span>
           </div>
-          <Progress className="mt-3" value={system?.disk?.usedPercent ?? 0} />
+          {system.disk ? <Progress className="mt-3" value={system.disk.usedPercent} /> : null}
           <p className="mt-2 text-xs text-muted-foreground">
             {system?.disk
               ? `${formatBytes(system.disk.used)} / ${formatBytes(system.disk.total)} on ${system.disk.mount}`
