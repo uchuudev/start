@@ -275,6 +275,24 @@ const loadServices = async (config: CoolifyConfig, parent?: AbortSignal): Promis
   }
 };
 
+/** The system's code for a failed connection, such as `ECONNREFUSED`. Error messages can contain the address, so they are not used. */
+const connectionCode = (error: unknown): string | undefined => {
+  for (let cause = error, depth = 0; cause instanceof Error && depth < 5; cause = cause.cause, depth += 1) {
+    const { code } = cause as { code?: unknown };
+    if (typeof code === 'string' && /^\w{1,60}$/.test(code)) {
+      return code;
+    }
+  }
+  return undefined;
+};
+
+/** Logs a failed request. Only a `ServiceError` message is safe: it has no URLs, tokens or response bodies. */
+const logFailure = (what: string, error: unknown): void => {
+  const reason = error instanceof ServiceError ? error.message : 'Unexpected error.';
+  const code = connectionCode(error);
+  console.warn(`Coolify ${what} request failed: ${reason}${code ? ` (${code})` : ''}`);
+};
+
 const stateOrder: Record<CoolifyAppState, number> = { down: 0, degraded: 1, unknown: 2, up: 3 };
 
 export const sortCoolifyApps = (apps: CoolifyApp[]): CoolifyApp[] =>
@@ -326,11 +344,14 @@ export const loadCoolify = async (config: CoolifyConfig, signal?: AbortSignal): 
 
   let meta = readyMeta();
   const [applications, services] = await Promise.all([
-    requestApplications(config, signal),
+    requestApplications(config, signal).catch((error: unknown) => {
+      logFailure('applications', error);
+      throw error;
+    }),
     // Services are optional: older Coolify versions or tokens without access should not hide applications.
     config.includeServices
       ? loadServices(config, signal).catch((error: unknown) => {
-          console.warn(`Coolify services skipped: ${error instanceof Error ? error.message : 'unknown error'}`);
+          logFailure('services', error);
           const failure = errorMeta(error, 'The Coolify services request failed.');
           meta = { ...failure, message: `Services are missing from this list. ${failure.message}` };
           return [];
