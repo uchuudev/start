@@ -150,7 +150,7 @@ const scanPush = (remote: string): void => {
     return;
   }
   if (!known.length) {
-    throw new Error(`can't tell which commits "${remote}" already has. Run "git fetch <remote>" and push to that remote by its name.`);
+    throw new Error('can\'t tell which commits the remote already has. Run "git fetch <remote>" and push to that remote by its name.');
   }
   scanCommits([...new Set(pushed), '--not', ...new Set(known)]);
 };
