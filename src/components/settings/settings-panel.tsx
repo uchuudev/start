@@ -11,7 +11,7 @@ import { BackupActions } from './backup-actions';
 import { CardList } from './card-list';
 import { cardListItems } from './card-list-items';
 import { CardOptionsForm } from './card-options-form';
-import { SettingsNotices } from './settings-notices';
+import { noticeClass, SettingsNotices } from './settings-notices';
 import { ThemePicker } from './theme-picker';
 import type { SettingsCardInfo } from './types';
 
@@ -22,6 +22,9 @@ export type SettingsPanelProps = {
   controller: SettingsController;
   /** Every card, with title, configured flag and default options (`settingsCardInfos`). */
   cards: SettingsCardInfo[];
+  /** True when the default options could not be loaded (`/api/cards` failed). */
+  cardsFailed?: boolean;
+  onRetryCards?: () => void;
 };
 
 const sectionTitle = 'font-serif text-xl font-bold';
@@ -30,7 +33,7 @@ const sectionTitle = 'font-serif text-xl font-bold';
  * The gear button and its settings popover: theme (this device), cards (order, visibility,
  * options; shared through the server) and backup (export, import, reset).
  */
-export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: SettingsPanelProps): React.JSX.Element => {
+export const SettingsPanel = ({ theme, onThemeChange, controller, cards, cardsFailed, onRetryCards }: SettingsPanelProps): React.JSX.Element => {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -182,6 +185,13 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
                     disabled={locked}
                     onSave={(change) => update((current) => setCardOptions(current, item.id, change(storedCardOptions(current, item.id))))}
                   />
+                ) : cardsFailed ? (
+                  <div className={`${noticeClass} space-y-1 border-destructive/30 bg-destructive/10`} role="alert">
+                    <p>The options could not be loaded.</p>
+                    <button type="button" className="font-semibold underline underline-offset-2 pointer-coarse:min-h-11" onClick={onRetryCards}>
+                      Retry
+                    </button>
+                  </div>
                 ) : (
                   <p className="text-xs text-muted-foreground">Loading options…</p>
                 )

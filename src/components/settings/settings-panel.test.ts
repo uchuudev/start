@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createSettingsSync, initialSettingsSyncState, type SettingsSync } from '@/hooks/settings-sync';
+import { useCardCatalog } from '@/hooks/use-dashboard';
 import { SettingsRequestError, type SettingsReply } from '@/lib/settings-api';
 import { defaultSettings, setCardOptions, storedCardOptions, type SettingsDocument } from '@/settings';
 
@@ -96,6 +97,46 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   document.body.replaceChildren();
+});
+
+describe('a card whose options have not loaded', () => {
+  it('says so when loading failed, and shows them after a retry', async () => {
+    const answers = [
+      new Response('down', { status: 500 }),
+      Response.json({ buildId: '1', cards: [{ id: 'calendar', title: 'Calendar', configured: true, defaultOptions: { lookAheadDays: 31, limit: 6 } }] })
+    ];
+    let answer = (_response: Response): void => undefined;
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))));
+    server = createServer(defaultSettings());
+    const App = (): React.JSX.Element => {
+      const catalog = useCardCatalog();
+      const [state, setState] = useState(initialSettingsSyncState);
+      const [ownSync] = useState(() => createSettingsSync(server, setState));
+      sync = ownSync;
+      return createElement(SettingsPanel, {
+        theme: 'system',
+        onThemeChange: () => undefined,
+        controller: { ...state, update: ownSync.update, reload: ownSync.reload, dismissError: ownSync.dismissError },
+        cards: settingsCardInfos(catalog.cards),
+        cardsFailed: catalog.error !== null,
+        onRetryCards: () => void catalog.reload()
+      });
+    };
+    root = createRoot(document.body.appendChild(document.createElement('div')));
+    await act(async () => root.render(createElement(App)));
+    await click('Settings');
+    await click('Calendar options');
+    expect(document.body.textContent).toContain('Loading options…');
+
+    await act(async () => answer(answers[0] as Response));
+    expect(document.body.textContent).not.toContain('Loading options…');
+    expect(document.querySelector('[role=alert]')?.textContent).toContain('The options could not be loaded.');
+
+    await click('Retry');
+    await act(async () => answer(answers[1] as Response));
+    expect(document.querySelector('[role=alert]')).toBeNull();
+    expect(input('Events to show').value).toBe('6');
+  });
 });
 
 describe('an options form that stays open', () => {

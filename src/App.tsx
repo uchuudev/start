@@ -65,7 +65,7 @@ export default function App(): React.JSX.Element {
         >
           <RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} aria-hidden="true" />
         </Button>
-        <SettingsPanel theme={theme} onThemeChange={setTheme} controller={settings} cards={cards} />
+        <SettingsPanel theme={theme} onThemeChange={setTheme} controller={settings} cards={cards} cardsFailed={catalog.error !== null} onRetryCards={() => void catalog.reload()} />
       </header>
 
       <div className="flex w-full flex-col gap-5">
