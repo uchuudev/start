@@ -165,6 +165,15 @@ describe('pushing', { timeout: 60_000 }, () => {
     expect(onRemote('topic')).toBe('');
   });
 
+  it('keeps the error short when the push names an address', () => {
+    run('git commit -q --allow-empty -m Fine');
+    claude('ls');
+    const result = shell('git push "file://$PWD/../remote.git" topic');
+    expectStopped(result, /can't tell which commits/);
+    expect(result.output.split('\n').find((line) => line.startsWith('check-private:'))).not.toContain('remote.git');
+    expect(onRemote('topic')).toBe('');
+  });
+
   it('stops when git would not run the check', () => {
     run('git commit -q --allow-empty -m Fine');
     expectStopped(claude('git push --no-verify origin topic'), '--no-verify');

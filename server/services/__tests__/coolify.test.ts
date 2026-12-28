@@ -377,4 +377,30 @@ describe('coolify card', () => {
 
     expect((await loadCard('coolify')).message).toBe('Could not reach Coolify. Check COOLIFY_API_URL.');
   });
+
+  describe('the server log', () => {
+    const logged = (): string => JSON.stringify([vi.mocked(console.warn).mock.calls, vi.mocked(console.error).mock.calls]);
+    const warnings = (): unknown[] => vi.mocked(console.warn).mock.calls.map(([line]) => line);
+
+    it('says that the applications request failed, without the address, token or answer', async () => {
+      mockFetch({
+        '/api/v1/applications': () => new Response('answer-text', { status: 500 }),
+        '/api/v1/services': () => Response.json([])
+      });
+
+      await loadCard('coolify');
+      expect(warnings()).toEqual(['Coolify applications request failed: Coolify applications request failed with HTTP 500.']);
+      expect(logged()).not.toMatch(/coolify\.example\.com|test-token-value|answer-text/);
+    });
+
+    it('gives the code of a failed connection, but not its message', async () => {
+      const cause = Object.assign(new Error(`connect https://coolify.example.com ${TOKEN}`), { code: 'ECONNREFUSED' });
+      vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('fetch failed', { cause }))));
+
+      await loadCard('coolify');
+      const reason = 'Could not reach Coolify. Check COOLIFY_API_URL. (ECONNREFUSED)';
+      expect(warnings()).toEqual([`Coolify applications request failed: ${reason}`, `Coolify services request failed: ${reason}`]);
+      expect(logged()).not.toMatch(/coolify\.example\.com|test-token-value/);
+    });
+  });
 });
