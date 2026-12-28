@@ -27,9 +27,15 @@ export const WanikaniPanel = ({ data: wanikani }: WanikaniPanelProps): React.JSX
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="rounded-md bg-muted/60 p-3">
-          <p className="font-mono text-xs font-semibold uppercase text-muted-foreground">Reviews</p>
-          <p className="mt-2 text-5xl font-extrabold">{reviews ?? (wanikani ? 'Unknown' : '…')}</p>
+        <div className="flex flex-wrap gap-x-10 gap-y-3 rounded-md bg-muted/60 p-3">
+          <div>
+            <p className="font-mono text-xs font-semibold uppercase text-muted-foreground">Reviews</p>
+            <p className="mt-2 text-5xl font-extrabold">{reviews ?? (wanikani ? 'Unknown' : '…')}</p>
+          </div>
+          <div>
+            <p className="font-mono text-xs font-semibold uppercase text-muted-foreground">Lessons</p>
+            <p className="mt-2 text-5xl font-extrabold">{wanikani?.lessonsAvailable ?? (wanikani ? 'Unknown' : '…')}</p>
+          </div>
         </div>
 
         {upcoming.length ? (
