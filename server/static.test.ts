@@ -1,6 +1,7 @@
+import type { ReadStream } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { connect, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -11,10 +12,18 @@ import { sendStatic } from './static';
 let root: string;
 let server: Server;
 let origin: string;
+/** The file that was last sent. */
+let file: ReadStream | undefined;
 
 beforeEach(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'start-static-'));
-  server = createServer((request, response) => void sendStatic(request.url ?? '/', response, root));
+  file = undefined;
+  server = createServer((request, response) => {
+    response.on('pipe', (source) => {
+      file = source as ReadStream;
+    });
+    void sendStatic(request.url ?? '/', response, root);
+  });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -48,4 +57,16 @@ it('serves files with a long cache time, and the page for every other path', asy
 
   const page = await fetch(`${origin}/%2e%2e%2fpackage.json`);
   expect([await page.text(), page.headers.get('cache-control')]).toEqual(['<p>page</p>', null]);
+});
+
+it('closes the file when the browser disconnects half way', async () => {
+  await writeFile(path.join(root, 'large.bin'), Buffer.alloc(20_000_000));
+
+  const socket = connect((server.address() as AddressInfo).port, '127.0.0.1');
+  socket.write('GET /large.bin HTTP/1.1\r\nHost: start.example.com\r\n\r\n');
+  await new Promise((resolve) => socket.once('data', resolve));
+  socket.destroy();
+
+  await vi.waitFor(() => expect(file?.closed).toBe(true));
+  expect(file?.bytesRead).toBeLessThan(20_000_000);
 });

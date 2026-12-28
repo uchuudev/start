@@ -44,7 +44,13 @@ export const sendStatic = async (urlPath: string, response: ServerResponse, root
     response.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
   }
 
-  createReadStream(filePath)
+  if (response.destroyed) {
+    return; // The browser left while the file was looked up.
+  }
+  const file = createReadStream(filePath);
+  // `pipe` leaves the file open when the browser disconnects before the end.
+  response.on('close', () => file.destroy());
+  file
     .on('error', (error) => {
       // Without a listener this would end the whole process.
       console.error(error);
