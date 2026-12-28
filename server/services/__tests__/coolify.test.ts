@@ -295,6 +295,21 @@ describe('coolify card', () => {
     expect(JSON.stringify(section)).not.toContain('coolify.example.com');
   });
 
+  it.each(['coolify.example.com', 'coolify.example.com:8000', '//coolify.example.com', 'ftp://coolify.example.com', 'https://'])(
+    'says what is wrong with COOLIFY_API_URL=%s, and sends nothing',
+    async (url) => {
+      vi.stubEnv('COOLIFY_API_URL', url);
+      const fetchMock = mockFetch({});
+
+      const section = await loadCard('coolify');
+      expect(section).toMatchObject({
+        status: 'error',
+        message: 'COOLIFY_API_URL is not a full address. It needs to start with http:// or https://.'
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+    }
+  );
+
   it('reports an unreachable host', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('fetch failed'))));
 

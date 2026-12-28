@@ -19,6 +19,8 @@ export const normalizeBaseUrl = (raw: string): string => {
   return /\/api$/.test(trimmed) ? `${trimmed}/v1` : `${trimmed}/api/v1`;
 };
 
+const isHttpUrl = (value: string): boolean => /^https?:\/\/[^/]/i.test(value) && URL.canParse(value);
+
 const firstUrl = (value: unknown): string | undefined => {
   if (typeof value !== 'string' || !value.trim()) {
     return undefined;
@@ -318,6 +320,10 @@ export const hideCoolifyApps = (apps: CoolifyApp[], hidden: readonly string[]): 
  * fail; when only the services fail, the applications are returned with an error status and message.
  */
 export const loadCoolify = async (config: CoolifyConfig, signal?: AbortSignal): Promise<CoolifySection> => {
+  if (!isHttpUrl(config.baseUrl)) {
+    throw new ServiceError('COOLIFY_API_URL is not a full address. It needs to start with http:// or https://.');
+  }
+
   let meta = readyMeta();
   const [applications, services] = await Promise.all([
     requestApplications(config, signal),
