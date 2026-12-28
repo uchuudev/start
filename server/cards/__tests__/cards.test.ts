@@ -92,6 +92,14 @@ describe('calendar card', () => {
     expect(calendarCard.options.parse({ lookAheadDays: 1.5, limit: '9' }, defaults)).toEqual(defaults);
   });
 
+  it.each([
+    ['-1', { lookAheadDays: 1, limit: 1 }],
+    ['0', { lookAheadDays: 1, limit: 1 }],
+    ['5000', { lookAheadDays: 366, limit: 50 }]
+  ])('keeps a look-ahead and limit of %s from env within what the settings form accepts', (value, expected) => {
+    expect(calendarCard.options.defaults({ FASTMAIL_CALENDAR_LOOKAHEAD_DAYS: value, FASTMAIL_CALENDAR_LIMIT: value })).toEqual(expected);
+  });
+
   it('maps a CalDAV REPORT into sorted, limited events without leaking the login', async () => {
     const soon = (days: number): string =>
       new Date(Date.now() + days * 86_400_000).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');

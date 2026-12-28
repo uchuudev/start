@@ -1,3 +1,4 @@
+import { cardOptionFields } from '../../src/settings/option-fields';
 import type { CurrencyRate, CurrencySection } from '../../src/types/dashboard';
 
 import { ensureOk, getEnv, readyMeta, ServiceError, withTimeout, type CardEnv } from './shared';
@@ -25,7 +26,9 @@ export type CurrencyConfig = { base: string; symbols: string[] };
 /** Base and target currencies from `CURRENCY_BASE` and `CURRENCY_SYMBOLS`, with defaults. */
 export const getCurrencyConfig = (env: CardEnv): CurrencyConfig => {
   const base = parseCurrencyCodes(getEnv('CURRENCY_BASE', env), ['GBP'])[0] ?? 'GBP';
-  const symbols = parseCurrencyCodes(getEnv('CURRENCY_SYMBOLS', env), ['USD', 'JPY', 'EUR']).filter((code) => code !== base);
+  const symbols = parseCurrencyCodes(getEnv('CURRENCY_SYMBOLS', env), ['USD', 'JPY', 'EUR'])
+    .filter((code) => code !== base)
+    .slice(0, cardOptionFields.currency.symbols.max);
 
   return { base, symbols };
 };

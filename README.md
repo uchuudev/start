@@ -111,10 +111,10 @@ All variables are optional; see [`.env.example`](.env.example).
 | `FASTMAIL_CALDAV_PASSWORD` | | CalDAV app password. |
 | `FASTMAIL_CALDAV_URL` | | Calendar collection URL. |
 | `FASTMAIL_CALDAV_URLS` | | Several calendar URLs, comma separated (instead of `FASTMAIL_CALDAV_URL`). |
-| `FASTMAIL_CALENDAR_LIMIT` | `6` | Number of events to show. |
-| `FASTMAIL_CALENDAR_LOOKAHEAD_DAYS` | `31` | How far ahead to look. |
+| `FASTMAIL_CALENDAR_LIMIT` | `6` | Number of events to show (1 to 50). |
+| `FASTMAIL_CALENDAR_LOOKAHEAD_DAYS` | `31` | How many days ahead to look (1 to 366). |
 | `CURRENCY_BASE` | `GBP` | Base currency (ISO code). |
-| `CURRENCY_SYMBOLS` | `USD,JPY,EUR` | Currencies to show, comma separated. |
+| `CURRENCY_SYMBOLS` | `USD,JPY,EUR` | Currencies to show, comma separated (at most 20). |
 | `WANIKANI_API_TOKEN` | | WaniKani API token (read-only is enough). |
 | `SYSTEM_TEMPERATURE_ROOT` | `/sys` | Where to look for `class/thermal` and `class/hwmon`, e.g. a host `/sys` mounted into a container. |
 | `SYSTEM_TEMPERATURE_PATH` | | Force one sensor file (`temp*_input` or a thermal zone's `temp`). |

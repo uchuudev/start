@@ -18,6 +18,13 @@ describe('getCurrencyConfig', () => {
   });
 });
 
+describe('getCurrencyConfig limits', () => {
+  it('compares with at most as many currencies as the settings form accepts', () => {
+    const codes = Array.from({ length: 25 }, (_, index) => `AA${String.fromCharCode(65 + index)}`);
+    expect(getCurrencyConfig({ CURRENCY_SYMBOLS: codes.join(',') }).symbols).toEqual(codes.slice(0, 20));
+  });
+});
+
 describe('parseFrankfurter', () => {
   it('maps rates in the configured order and formats amounts', () => {
     const section = parseFrankfurter(
