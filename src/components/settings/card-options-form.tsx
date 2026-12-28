@@ -36,14 +36,23 @@ export const CardOptionsForm = ({ id, title, stored, defaults, disabled, onSave 
       {form.fields.map(({ name, field, draft, error }) => {
         const inputId = `${baseId}-${name}`;
         const noteId = `${inputId}-note`;
+        const labelId = `${inputId}-label`;
         const note = error ?? field.help;
         return (
           <div key={name} className="space-y-1">
-            <label htmlFor={inputId} className="block text-xs font-semibold">
-              {field.label}
-            </label>
+            {field.kind === 'clockList' ? (
+              // A group of inputs, which a <label> cannot name.
+              <span id={labelId} className="block text-xs font-semibold">
+                {field.label}
+              </span>
+            ) : (
+              <label htmlFor={inputId} className="block text-xs font-semibold">
+                {field.label}
+              </label>
+            )}
             <OptionInput
               id={inputId}
+              labelId={labelId}
               field={field}
               draft={draft}
               invalid={error !== null}

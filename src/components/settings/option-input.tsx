@@ -8,6 +8,8 @@ import type { Clock } from '@/types/cards';
 export type OptionInputProps = {
   /** Id of the input, for its `<label>`. */
   id: string;
+  /** Id of the text that names a group of inputs. */
+  labelId: string;
   field: OptionField;
   draft: OptionDraft;
   onChange: (draft: OptionDraft) => void;
@@ -22,13 +24,13 @@ const inputClass =
   'w-full rounded-md border bg-background px-2 py-1.5 text-base outline-none pointer-fine:text-sm pointer-coarse:min-h-11 focus-visible:ring-2 focus-visible:ring-ring aria-[invalid=true]:border-destructive disabled:opacity-60';
 
 /** Clock rows: label + time zone, with add and remove. */
-const ClockListInput = ({ id, field, draft, onChange, invalid, describedBy, disabled }: OptionInputProps & { draft: Clock[] }): React.JSX.Element => {
+const ClockListInput = ({ id, labelId, field, draft, onChange, invalid, describedBy, disabled }: OptionInputProps & { draft: Clock[] }): React.JSX.Element => {
   const max = field.kind === 'clockList' ? field.max : 0;
   const setRow = (index: number, change: Partial<Clock>): void =>
     onChange(draft.map((clock, row) => (row === index ? { ...clock, ...change } : clock)));
 
   return (
-    <div className="space-y-1.5" id={id} role="group" aria-describedby={describedBy}>
+    <div className="space-y-1.5" id={id} role="group" aria-labelledby={labelId} aria-describedby={describedBy}>
       {draft.map((clock, index) => (
         <div key={index} className="flex gap-1.5">
           <input
