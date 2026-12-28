@@ -124,6 +124,45 @@ describe('calendar card', () => {
   });
 });
 
+describe('an upstream that stalls after its headers', () => {
+  const env = {
+    COOLIFY_API_URL: 'https://coolify.example.com',
+    COOLIFY_API_TOKEN: 'secret-token-value',
+    WANIKANI_API_TOKEN: 'secret-token-value',
+    FASTMAIL_CALDAV_USERNAME: 'user@example.com',
+    FASTMAIL_CALDAV_PASSWORD: 'secret-token-value',
+    FASTMAIL_CALDAV_URL: 'https://caldav.example.com/calendar/'
+  };
+
+  it.each(['coolify', 'wanikani', 'calendar', 'currency'] as const)('is cancelled with the %s card', async (id) => {
+    const signals: AbortSignal[] = [];
+    let reading = 0;
+    vi.stubGlobal('fetch', vi.fn(async (_url: unknown, init: RequestInit) => {
+      const signal = init.signal as AbortSignal;
+      signals.push(signal);
+      // Like fetch: aborting the request also ends the body.
+      const body = new ReadableStream({
+        start: (controller) => signal.addEventListener('abort', () => controller.error(new Error('aborted'))),
+        pull: () => {
+          reading += 1;
+          return new Promise<void>(() => undefined);
+        }
+      });
+      return new Response(body, { status: 200 });
+    }));
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const card = cardDefinitions[id] as unknown as { fetch: (context: object) => Promise<unknown>; options: { defaults: (env: object) => unknown } };
+    const controller = new AbortController();
+    const load = card.fetch({ env, options: card.options.defaults(env), timeZone: undefined, signal: controller.signal });
+    const settled = expect(load).rejects.toThrow();
+    await vi.waitFor(() => expect(reading).toBeGreaterThan(0));
+
+    controller.abort();
+    await settled;
+    expect(signals.every((signal) => signal.aborted)).toBe(true);
+  }, 2_000);
+});
+
 describe('cancellation', () => {
   it('cards hand their abort signal to every upstream request', async () => {
     const signals: AbortSignal[] = [];

@@ -82,7 +82,8 @@ export class TimeoutError extends Error {
 
 /**
  * Runs `run` with a signal that is aborted after `timeoutMs`, or as soon as `parent` aborts (for
- * example the card's own timeout in the registry), so upstream requests are cancelled too.
+ * example the card's own timeout in the registry), so upstream requests are cancelled too. Read the
+ * response body inside `run`: `fetch` resolves at the headers, and the body can still stall.
  */
 export const withTimeout = async <T>(
   run: (signal: AbortSignal) => Promise<T>,
@@ -94,8 +95,9 @@ export const withTimeout = async <T>(
   const onParentAbort = (): void => controller.abort(parent?.reason);
   const deadline = new Promise<never>((_, reject) => {
     timeout = setTimeout(() => {
-      controller.abort();
+      // First, so that the timeout is the error, not what the aborted request makes of it.
       reject(new TimeoutError(timeoutMs));
+      controller.abort();
     }, timeoutMs);
     if (parent?.aborted) {
       onParentAbort();

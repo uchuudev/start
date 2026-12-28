@@ -37,6 +37,11 @@ describe('withTimeout', () => {
     expect(inner?.aborted).toBe(true);
   });
 
+  it('reports the timeout, not the error the aborted request gives', async () => {
+    const stalled = withTimeout((signal) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')))), 5);
+    await expect(stalled).rejects.toBeInstanceOf(TimeoutError);
+  });
+
   it('rejects at once when the parent is already aborted', async () => {
     const parent = new AbortController();
     parent.abort();

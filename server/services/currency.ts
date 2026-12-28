@@ -95,8 +95,15 @@ export const loadCurrency = async ({ base, symbols }: CurrencyConfig, signal?: A
   url.searchParams.set('base', base);
   url.searchParams.set('symbols', symbols.join(','));
 
-  const response = await withTimeout((requestSignal) => fetch(url, { signal: requestSignal }), 8_000, signal);
-  await ensureOk(response, 'Currency request');
+  const data = await withTimeout(
+    async (requestSignal) => {
+      const response = await fetch(url, { signal: requestSignal });
+      await ensureOk(response, 'Currency request');
+      return (await response.json()) as FrankfurterResponse;
+    },
+    8_000,
+    signal
+  );
 
-  return parseFrankfurter((await response.json()) as FrankfurterResponse, base, symbols);
+  return parseFrankfurter(data, base, symbols);
 };

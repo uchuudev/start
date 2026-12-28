@@ -309,4 +309,23 @@ describe('coolify card', () => {
     const section = await loadCard('coolify');
     expect(section).toMatchObject({ status: 'error', message: 'Coolify did not answer within 20ms.' });
   });
+
+  it('lists the applications when the body of the services answer stalls', async () => {
+    vi.stubEnv('COOLIFY_TIMEOUT_MS', '30');
+    mockFetch({
+      '/api/v1/applications': () => Response.json([{ uuid: 'a1', name: 'web', status: 'running' }]),
+      '/api/v1/services': () => new Response(new ReadableStream())
+    });
+
+    const section = await loadCard('coolify');
+    expect(section).toMatchObject({ status: 'error', message: 'Services are missing from this list. Coolify did not answer within 30ms.' });
+    expect(section.apps.map((app) => app.name)).toEqual(['web']);
+  });
+
+  it('says that Coolify could not be reached when the connection is lost half way', async () => {
+    const broken = (): Response => new Response(new ReadableStream({ start: (controller) => controller.error(new TypeError('terminated')) }));
+    mockFetch({ '/api/v1/applications': broken, '/api/v1/services': () => Response.json([]) });
+
+    expect((await loadCard('coolify')).message).toBe('Could not reach Coolify. Check COOLIFY_API_URL.');
+  });
 });

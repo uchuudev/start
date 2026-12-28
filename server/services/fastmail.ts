@@ -111,34 +111,37 @@ const fetchCalendarUrl = async (
   timeZone: string,
   signal?: AbortSignal
 ): Promise<CalendarRead> => {
-  const response = await withTimeout((requestSignal) =>
-    fetch(url, {
-      method: 'REPORT',
-      signal: requestSignal,
-      headers: {
-        Authorization: `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}`,
-        Depth: '1',
-        'Content-Type': 'application/xml; charset=utf-8',
-        Accept: 'application/xml,text/xml'
-      },
-      // Servers match all-day and floating events in a zone of their own choosing, often UTC, so ask for a day more on
-      // either side. The exact range is applied to the answer.
-      body: calendarReportBody(new Date(start.getTime() - 86_400_000), new Date(end.getTime() + 86_400_000))
-    }),
+  const xml = await withTimeout(
+    async (requestSignal) => {
+      const response = await fetch(url, {
+        method: 'REPORT',
+        signal: requestSignal,
+        headers: {
+          Authorization: `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}`,
+          Depth: '1',
+          'Content-Type': 'application/xml; charset=utf-8',
+          Accept: 'application/xml,text/xml'
+        },
+        // Servers match all-day and floating events in a zone of their own choosing, often UTC, so ask for a day more on
+        // either side. The exact range is applied to the answer.
+        body: calendarReportBody(new Date(start.getTime() - 86_400_000), new Date(end.getTime() + 86_400_000))
+      });
+      if (response.status === 401 || response.status === 403) {
+        throw new ServiceError(
+          `The calendar server rejected the login (HTTP ${response.status}). Check FASTMAIL_CALDAV_USERNAME and FASTMAIL_CALDAV_PASSWORD (use an app password).`
+        );
+      }
+      if (response.status === 404) {
+        throw new ServiceError('Calendar not found (HTTP 404). Check FASTMAIL_CALDAV_URL.');
+      }
+      await ensureOk(response, 'Fastmail CalDAV request');
+      return response.text();
+    },
     12_000,
     signal
   );
-  if (response.status === 401 || response.status === 403) {
-    throw new ServiceError(
-      `The calendar server rejected the login (HTTP ${response.status}). Check FASTMAIL_CALDAV_USERNAME and FASTMAIL_CALDAV_PASSWORD (use an app password).`
-    );
-  }
-  if (response.status === 404) {
-    throw new ServiceError('Calendar not found (HTTP 404). Check FASTMAIL_CALDAV_URL.');
-  }
-  await ensureOk(response, 'Fastmail CalDAV request');
 
-  return parseCalendarMultistatus(await response.text(), start, end, timeZone);
+  return parseCalendarMultistatus(xml, start, end, timeZone);
 };
 
 export type CalendarConfig = {
