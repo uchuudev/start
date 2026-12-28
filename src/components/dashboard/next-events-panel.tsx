@@ -36,7 +36,7 @@ export const NextEventsPanel = ({ data: calendar }: NextEventsPanelProps): React
     <CardContent className="space-y-3">
       {calendar?.events.length ? <PanelMessage message={calendar.message} /> : null}
       {calendar?.events.length ? (
-        calendar.events.map((event) => <EventRow key={event.id} event={event} />)
+        calendar.events.map((event) => <EventRow key={`${event.id} ${event.startsAt}`} event={event} />)
       ) : (
         <PanelMessage message={calendar?.message ?? (calendar ? 'No upcoming events.' : 'Loading events…')} />
       )}

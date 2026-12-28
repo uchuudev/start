@@ -165,6 +165,15 @@ export const calendarDefaults = (env: CardEnv): { lookAheadDays: number; limit: 
   limit: getEnvNumber('FASTMAIL_CALENDAR_LIMIT', 6, env)
 });
 
+/** One of each event: an invitation accepted in two calendars has the same id and start in both. */
+const withoutCopies = (events: CalendarEvent[]): CalendarEvent[] => {
+  const seen = new Set<string>();
+  return events.filter(({ id, startsAt }) => {
+    const key = `${id} ${startsAt}`;
+    return !seen.has(key) && seen.add(key);
+  });
+};
+
 /** Loads the next events from every configured calendar. Throws on failure. */
 export const loadCalendar = async (
   { username, password, urls }: CalendarConfig,
@@ -182,8 +191,7 @@ export const loadCalendar = async (
     console.warn(`Calendar: ${unreadable} calendar object(s) could not be read.`);
   }
 
-  const events = calendars
-    .flatMap((calendar) => calendar.events)
+  const events = withoutCopies(calendars.flatMap((calendar) => calendar.events))
     .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime())
     .slice(0, limit);
 
