@@ -5,8 +5,9 @@ import path from 'node:path';
 
 import { setSecurityHeaders } from './headers';
 import { handleApiRequest } from './middleware';
+import { portFromEnv } from './port';
 
-const port = Number.parseInt(process.env.PORT ?? '3000', 10);
+const port = portFromEnv(process.env);
 const root = path.resolve(import.meta.dirname, '../dist');
 
 const contentTypes: Record<string, string> = {
