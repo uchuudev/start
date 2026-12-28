@@ -21,7 +21,7 @@ export type RegistryCard = {
   fetch?(context: CardContext<unknown>): Promise<unknown>;
   fallback?(meta: SectionMeta, context: Omit<CardContext<unknown>, 'signal'>): unknown;
   errorMessage?: string;
-  timeoutMs?: number;
+  timeoutMs?: number | ((env: CardEnv) => number);
   cache?: CachePolicy | false;
   varyByTimeZone?: boolean;
 };
@@ -111,8 +111,8 @@ export const createRegistry = <C extends RegistryCard>(
   const loadServerCard = async (card: C, request: CardRequest): Promise<unknown> => {
     const fetchCard = card.fetch as NonNullable<RegistryCard['fetch']>;
     const fallback = card.fallback as NonNullable<RegistryCard['fallback']>;
-    const timeoutMs = card.timeoutMs ?? defaultTimeoutMs;
-    // Options are resolved inside the try: a broken card must give its fallback, never reject.
+    let timeoutMs = defaultTimeoutMs;
+    // Options and the timeout are resolved inside the try: a broken card must give its fallback, never reject.
     const context: Omit<CardContext<unknown>, 'signal'> = {
       env: request.env,
       options: undefined,
@@ -121,6 +121,7 @@ export const createRegistry = <C extends RegistryCard>(
     const load = (): Promise<unknown> => withTimeout((signal) => fetchCard.call(card, { ...context, signal }), timeoutMs);
 
     try {
+      timeoutMs = (typeof card.timeoutMs === 'function' ? card.timeoutMs(request.env) : card.timeoutMs) ?? defaultTimeoutMs;
       context.options = resolveOptions(card, request);
       if (!card.cache) {
         return await load();

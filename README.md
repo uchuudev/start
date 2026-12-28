@@ -106,15 +106,15 @@ All variables are optional; see [`.env.example`](.env.example).
 | `COOLIFY_API_TOKEN` | | Coolify API token with read access. |
 | `COOLIFY_TAG` | | Only list applications and services with this tag, written as Coolify shows it (lower case). For services this needs Coolify 4.2 or newer and one extra request per service, repeated every 5 minutes. |
 | `COOLIFY_INCLUDE_SERVICES` | `true` | `false` lists applications only. Use it when your Coolify version or token cannot list services, which the card otherwise reports as an error. |
-| `COOLIFY_TIMEOUT_MS` | `5000` | Coolify request timeout. |
+| `COOLIFY_TIMEOUT_MS` | `5000` | Coolify request timeout in milliseconds, at most `30000`. |
 | `FASTMAIL_CALDAV_USERNAME` | | CalDAV username (`FASTMAIL_EMAIL` also works). |
 | `FASTMAIL_CALDAV_PASSWORD` | | CalDAV app password. |
 | `FASTMAIL_CALDAV_URL` | | Calendar collection URL. |
 | `FASTMAIL_CALDAV_URLS` | | Several calendar URLs, comma separated (instead of `FASTMAIL_CALDAV_URL`). |
-| `FASTMAIL_CALENDAR_LIMIT` | `6` | Number of events to show. |
-| `FASTMAIL_CALENDAR_LOOKAHEAD_DAYS` | `31` | How far ahead to look. |
+| `FASTMAIL_CALENDAR_LIMIT` | `6` | Number of events to show (1 to 50). |
+| `FASTMAIL_CALENDAR_LOOKAHEAD_DAYS` | `31` | How many days ahead to look (1 to 366). |
 | `CURRENCY_BASE` | `GBP` | Base currency (ISO code). |
-| `CURRENCY_SYMBOLS` | `USD,JPY,EUR` | Currencies to show, comma separated. |
+| `CURRENCY_SYMBOLS` | `USD,JPY,EUR` | Currencies to show, comma separated (at most 20). |
 | `WANIKANI_API_TOKEN` | | WaniKani API token (read-only is enough). |
 | `SYSTEM_TEMPERATURE_ROOT` | `/sys` | Where to look for `class/thermal` and `class/hwmon`, e.g. a host `/sys` mounted into a container. |
 | `SYSTEM_TEMPERATURE_PATH` | | Force one sensor file (`temp*_input` or a thermal zone's `temp`). |

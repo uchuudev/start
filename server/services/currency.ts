@@ -1,3 +1,4 @@
+import { cardOptionFields } from '../../src/settings/option-fields';
 import type { CurrencyRate, CurrencySection } from '../../src/types/dashboard';
 
 import { ensureOk, getEnv, readyMeta, ServiceError, withTimeout, type CardEnv } from './shared';
@@ -25,7 +26,9 @@ export type CurrencyConfig = { base: string; symbols: string[] };
 /** Base and target currencies from `CURRENCY_BASE` and `CURRENCY_SYMBOLS`, with defaults. */
 export const getCurrencyConfig = (env: CardEnv): CurrencyConfig => {
   const base = parseCurrencyCodes(getEnv('CURRENCY_BASE', env), ['GBP'])[0] ?? 'GBP';
-  const symbols = parseCurrencyCodes(getEnv('CURRENCY_SYMBOLS', env), ['USD', 'JPY', 'EUR']).filter((code) => code !== base);
+  const symbols = parseCurrencyCodes(getEnv('CURRENCY_SYMBOLS', env), ['USD', 'JPY', 'EUR'])
+    .filter((code) => code !== base)
+    .slice(0, cardOptionFields.currency.symbols.max);
 
   return { base, symbols };
 };
@@ -95,8 +98,15 @@ export const loadCurrency = async ({ base, symbols }: CurrencyConfig, signal?: A
   url.searchParams.set('base', base);
   url.searchParams.set('symbols', symbols.join(','));
 
-  const response = await withTimeout((requestSignal) => fetch(url, { signal: requestSignal }), 8_000, signal);
-  await ensureOk(response, 'Currency request');
+  const data = await withTimeout(
+    async (requestSignal) => {
+      const response = await fetch(url, { signal: requestSignal });
+      await ensureOk(response, 'Currency request');
+      return (await response.json()) as FrankfurterResponse;
+    },
+    8_000,
+    signal
+  );
 
-  return parseFrankfurter((await response.json()) as FrankfurterResponse, base, symbols);
+  return parseFrankfurter(data, base, symbols);
 };

@@ -78,10 +78,11 @@ export const useCardOptionsForm = ({
   }
   const edited = entries.map(([name]) => name).filter((name) => !same(drafts[name], saved[name]));
 
+  /** Checks the edited fields only: another field may hold a value from env that the form would not accept. */
   const validate = (): { ok: boolean; values: Record<string, unknown> } => {
-    const values: Record<string, unknown> = { ...defaults };
+    const values: Record<string, unknown> = {};
     const nextErrors: Record<string, string | null> = {};
-    for (const [name, field] of entries) {
+    for (const [name, field] of entries.filter(([each]) => edited.includes(each))) {
       const result = fromOptionDraft(field, drafts[name] ?? '');
       nextErrors[name] = result.ok ? null : result.error;
       if (result.ok) {
@@ -89,8 +90,10 @@ export const useCardOptionsForm = ({
       }
     }
     // Rules between fields (the currency base must not be compared with itself), once each field is valid.
-    const cross = Object.values(nextErrors).every((error) => error === null) ? crossOptionError(id, values) : null;
-    if (cross) {
+    const chosen = { ...stored, ...values };
+    const cross = Object.values(nextErrors).every((error) => error === null) ? crossOptionError(id, { ...defaults, ...chosen }) : null;
+    // A default gives way: the card leaves the new base out of the currencies nobody chose.
+    if (cross && Object.hasOwn(chosen, cross.name)) {
       const label = entries.find(([name]) => name === cross.name)?.[1].label ?? cross.name;
       nextErrors[cross.name] = cross.message(label);
     }

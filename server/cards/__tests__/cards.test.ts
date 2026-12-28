@@ -92,6 +92,14 @@ describe('calendar card', () => {
     expect(calendarCard.options.parse({ lookAheadDays: 1.5, limit: '9' }, defaults)).toEqual(defaults);
   });
 
+  it.each([
+    ['-1', { lookAheadDays: 1, limit: 1 }],
+    ['0', { lookAheadDays: 1, limit: 1 }],
+    ['5000', { lookAheadDays: 366, limit: 50 }]
+  ])('keeps a look-ahead and limit of %s from env within what the settings form accepts', (value, expected) => {
+    expect(calendarCard.options.defaults({ FASTMAIL_CALENDAR_LOOKAHEAD_DAYS: value, FASTMAIL_CALENDAR_LIMIT: value })).toEqual(expected);
+  });
+
   it('maps a CalDAV REPORT into sorted, limited events without leaking the login', async () => {
     const soon = (days: number): string =>
       new Date(Date.now() + days * 86_400_000).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
@@ -122,6 +130,45 @@ describe('calendar card', () => {
     expect(section.message).toMatch(/rejected the login/);
     expect(JSON.stringify(section)).not.toContain('app-password-value');
   });
+});
+
+describe('an upstream that stalls after its headers', () => {
+  const env = {
+    COOLIFY_API_URL: 'https://coolify.example.com',
+    COOLIFY_API_TOKEN: 'secret-token-value',
+    WANIKANI_API_TOKEN: 'secret-token-value',
+    FASTMAIL_CALDAV_USERNAME: 'user@example.com',
+    FASTMAIL_CALDAV_PASSWORD: 'secret-token-value',
+    FASTMAIL_CALDAV_URL: 'https://caldav.example.com/calendar/'
+  };
+
+  it.each(['coolify', 'wanikani', 'calendar', 'currency'] as const)('is cancelled with the %s card', async (id) => {
+    const signals: AbortSignal[] = [];
+    let reading = 0;
+    vi.stubGlobal('fetch', vi.fn(async (_url: unknown, init: RequestInit) => {
+      const signal = init.signal as AbortSignal;
+      signals.push(signal);
+      // Like fetch: aborting the request also ends the body.
+      const body = new ReadableStream({
+        start: (controller) => signal.addEventListener('abort', () => controller.error(new Error('aborted'))),
+        pull: () => {
+          reading += 1;
+          return new Promise<void>(() => undefined);
+        }
+      });
+      return new Response(body, { status: 200 });
+    }));
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const card = cardDefinitions[id] as unknown as { fetch: (context: object) => Promise<unknown>; options: { defaults: (env: object) => unknown } };
+    const controller = new AbortController();
+    const load = card.fetch({ env, options: card.options.defaults(env), timeZone: undefined, signal: controller.signal });
+    const settled = expect(load).rejects.toThrow();
+    await vi.waitFor(() => expect(reading).toBeGreaterThan(0));
+
+    controller.abort();
+    await settled;
+    expect(signals.every((signal) => signal.aborted)).toBe(true);
+  }, 2_000);
 });
 
 describe('cancellation', () => {

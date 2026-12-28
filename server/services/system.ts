@@ -48,7 +48,8 @@ const scoreSensor = (description: string, source: 'thermal' | 'hwmon'): number =
     [/\b(cpu|processor)\b/, 70],
     [/\bsoc\b/, 30],
     [/\bcore\b/, 20],
-    [/\b(acpi|pch|nvme|drive|gpu|amdgpu)\b/, -50]
+    // Names go on after these: acpitz, pch_cannonlake, drivetemp.
+    [/\b(acpi|pch|nvme|drive|gpu|amdgpu)/, -50]
   ];
 
   return (source === 'hwmon' ? 10 : 0) + scores.reduce((total, [pattern, score]) => (

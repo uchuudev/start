@@ -223,6 +223,26 @@ describe('loadCalendar', () => {
     expect(section.events.map((event) => [event.title, event.startsAt])).toEqual([['Birthday', '2026-03-15T04:00:00.000Z']]);
   });
 
+  it('lists an event that is in two calendars once, and every occurrence of a series', async () => {
+    vi.useFakeTimers({ now: new Date('2026-03-16T00:00:00Z'), toFake: ['Date'] });
+    const shared = vevent(['UID:shared', 'SUMMARY:Shared', 'DTSTART:20260317T100000Z']);
+    const series = vevent(['UID:series', 'SUMMARY:Series', 'DTSTART:20260318T100000Z', 'RRULE:FREQ=DAILY;COUNT=2']);
+    const moved = (day: number): string => vevent(['UID:moved', `SUMMARY:Moved ${day}`, `DTSTART:202603${day}T100000Z`]);
+    const bodies: Record<string, string> = {
+      'https://caldav.example.com/one/': calendar(shared, series, moved(20)),
+      'https://caldav.example.com/two/': calendar(shared, series, moved(21))
+    };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+      new Response(`<multistatus><response><calendar-data>${bodies[url]}</calendar-data></response></multistatus>`, { status: 207 })
+    ));
+    const load = async (limit: number) =>
+      (await loadCalendar({ username: 'user', password: 'password', urls: Object.keys(bodies) }, { lookAheadDays: 7, limit }, 'UTC')).events.map((event) => event.title);
+
+    // The calendars disagree about when "Moved" is, so both times are listed.
+    expect(await load(6)).toEqual(['Shared', 'Series', 'Series', 'Moved 20', 'Moved 21']);
+    expect(await load(2)).toEqual(['Shared', 'Series']);
+  });
+
   it('says that something is missing when an event cannot be read', async () => {
     vi.useFakeTimers({ now: new Date('2026-03-16T00:00:00Z'), toFake: ['Date'] });
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);

@@ -9,6 +9,7 @@ import { defaultSettings, setCardOptions, storedCardOptions, type SettingsDocume
 
 import { settingsCardInfos } from './card-list-items';
 import { SettingsPanel } from './settings-panel';
+import type { SettingsCardInfo } from './types';
 
 /** A made-up settings server that other devices can write to as well. */
 const createServer = (first: SettingsDocument) => {
@@ -50,7 +51,14 @@ const createServer = (first: SettingsDocument) => {
   };
 };
 
-const cards = settingsCardInfos(null).map((card) => (card.id === 'calendar' ? { ...card, defaultOptions: { lookAheadDays: 31, limit: 6 } } : card));
+const calendarDefaults = { lookAheadDays: 31, limit: 6 };
+const currencyDefaults = { base: 'GBP', symbols: ['USD', 'JPY'] };
+const cardsWith = (calendar: object, currency: object = currencyDefaults): SettingsCardInfo[] =>
+  settingsCardInfos(null).map((card) => {
+    const defaultOptions = card.id === 'calendar' ? calendar : card.id === 'currency' ? currency : card.defaultOptions;
+    return { ...card, defaultOptions } as SettingsCardInfo;
+  });
+let cards: SettingsCardInfo[];
 const withCalendar = (options: { lookAheadDays?: number; limit?: number }): SettingsDocument => setCardOptions(defaultSettings(), 'calendar', options);
 
 let root: Root;
@@ -90,6 +98,7 @@ const open = async (options: { lookAheadDays?: number; limit?: number }): Promis
 };
 
 beforeEach(() => {
+  cards = cardsWith(calendarDefaults);
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('confirm', () => true);
 });
@@ -200,5 +209,50 @@ describe('an options form that stays open', () => {
     server.broken = false;
     await click('Save');
     expect(saved()).toEqual({ lookAheadDays: 90, limit: 9 });
+  });
+});
+
+describe('a default the form would not accept', () => {
+  it('does not stop another field from being saved', async () => {
+    cards = cardsWith({ lookAheadDays: 31, limit: 60 });
+    await open({});
+    await type('Look-ahead (days)', '14');
+    await click('Save');
+    expect(saved()).toEqual({ lookAheadDays: 14 });
+
+    await type('Events to show', '70');
+    await click('Save');
+    expect(document.querySelector('[role=alert]')?.textContent).toBe('Events to show must be a whole number from 1 to 50.');
+    expect(saved()).toEqual({ lookAheadDays: 14 });
+  });
+
+  const savedCurrency = (): object => storedCardOptions(server.settings, 'currency');
+
+  it.each([
+    ['is empty', []],
+    ['includes the new base', ['USD', 'JPY']]
+  ])('does not stop the base currency from being saved when the list %s', async (_label, symbols) => {
+    cards = cardsWith(calendarDefaults, { base: 'GBP', symbols });
+    await open({});
+    await click('Currency options');
+    await type('Base currency', 'usd');
+    await click('Save');
+    expect(savedCurrency()).toEqual({ base: 'USD' });
+  });
+
+  it('still refuses a chosen currency that is also the base', async () => {
+    await open({});
+    await click('Currency options');
+    await type('Compare with', 'GBP, USD');
+    await click('Save');
+    expect(document.querySelector('[role=alert]')?.textContent).toBe('Compare with must not include the base currency GBP.');
+    expect(savedCurrency()).toEqual({});
+
+    await type('Compare with', 'USD, EUR');
+    await click('Save');
+    await type('Base currency', 'EUR');
+    await click('Save');
+    expect(document.querySelector('[role=alert]')?.textContent).toBe('Compare with must not include the base currency EUR.');
+    expect(savedCurrency()).toEqual({ symbols: ['USD', 'EUR'] });
   });
 });

@@ -19,6 +19,8 @@ export const normalizeBaseUrl = (raw: string): string => {
   return /\/api$/.test(trimmed) ? `${trimmed}/v1` : `${trimmed}/api/v1`;
 };
 
+const isHttpUrl = (value: string): boolean => /^https?:\/\/[^/]/i.test(value) && URL.canParse(value);
+
 const firstUrl = (value: unknown): string | undefined => {
   if (typeof value !== 'string' || !value.trim()) {
     return undefined;
@@ -111,19 +113,18 @@ const toCollection = (payload: unknown): Record<string, unknown>[] => {
 const timeoutError = (config: CoolifyConfig, cause: unknown): ServiceError =>
   new ServiceError(`Coolify did not answer within ${config.timeoutMs}ms.`, { cause });
 
-const requestCoolify = async (
+/** Sends one request and reads its answer with `read`, all within `timeoutMs`. */
+const requestCoolify = async <T>(
   config: CoolifyConfig,
-  resource: 'applications' | 'services' | 'service tags',
   path: string,
-  signal?: AbortSignal
-): Promise<Response> => {
-  const url = `${config.baseUrl}/${path}`;
-  let response: Response;
+  read: (response: Response) => Promise<T>,
+  parent?: AbortSignal
+): Promise<T> => {
   try {
-    response = await withTimeout(
-      (requestSignal) =>
-        fetch(url, {
-          signal: requestSignal,
+    return await withTimeout(
+      async (signal) => {
+        const response = await fetch(`${config.baseUrl}/${path}`, {
+          signal,
           // A redirect (for example http -> https) would make fetch drop the Authorization header,
           // which Coolify then reports as a confusing 401. Surface it instead of following it.
           redirect: 'manual',
@@ -131,18 +132,27 @@ const requestCoolify = async (
             Authorization: `Bearer ${config.token}`,
             Accept: 'application/json'
           }
-        }),
+        });
+        await checkAnswer(response);
+        return read(response);
+      },
       config.timeoutMs,
-      signal
+      parent
     );
   } catch (error) {
+    if (error instanceof ServiceError) {
+      throw error;
+    }
     if (error instanceof TimeoutError) {
       throw timeoutError(config, error);
     }
 
     throw new ServiceError('Could not reach Coolify. Check COOLIFY_API_URL.', { cause: error });
   }
+};
 
+/** Throws for answers that mean the same for every request: a redirect or a refused token. */
+const checkAnswer = async (response: Response): Promise<void> => {
   if (response.status >= 300 && response.status < 400) {
     throw new ServiceError(
       `Coolify redirected the API request (HTTP ${response.status}). Set COOLIFY_API_URL to the final URL, for example https:// instead of http://.`
@@ -159,8 +169,6 @@ const requestCoolify = async (
       `Coolify rejected the API token (HTTP ${response.status}). Check COOLIFY_API_TOKEN and that it has read access.`
     );
   }
-
-  return response;
 };
 
 const readCollection = async (response: Response, resource: string): Promise<Record<string, unknown>[]> => {
@@ -168,9 +176,11 @@ const readCollection = async (response: Response, resource: string): Promise<Rec
     throw new ServiceError(`Coolify ${resource} request failed with HTTP ${response.status}.`);
   }
 
+  // Outside the try: a connection lost half way is not a wrong answer.
+  const text = await response.text();
   let payload: unknown;
   try {
-    payload = await response.json();
+    payload = JSON.parse(text);
   } catch (error) {
     throw new ServiceError('Coolify returned a non-JSON response. Check that COOLIFY_API_URL points at your Coolify instance.', {
       cause: error
@@ -179,24 +189,30 @@ const readCollection = async (response: Response, resource: string): Promise<Rec
   return toCollection(payload);
 };
 
-const requestApplications = async (config: CoolifyConfig, signal?: AbortSignal): Promise<Record<string, unknown>[]> => {
+const requestApplications = (config: CoolifyConfig, signal?: AbortSignal): Promise<Record<string, unknown>[]> => {
   const query = config.tag ? `?${new URLSearchParams({ tag: config.tag })}` : '';
-  return readCollection(await requestCoolify(config, 'applications', `applications${query}`, signal), 'applications');
+  return requestCoolify(config, `applications${query}`, (response) => readCollection(response, 'applications'), signal);
 };
 
 /** Coolify stores tag names in lower case and compares them exactly for applications, so this does too. */
-const hasTag = async (config: CoolifyConfig, service: Record<string, unknown>, signal: AbortSignal): Promise<boolean> => {
+const hasTag = (config: CoolifyConfig, service: Record<string, unknown>, signal: AbortSignal): Promise<boolean> => {
   const uuid = encodeURIComponent(String(service.uuid));
-  const response = await requestCoolify(config, 'service tags', `services/${uuid}/tags`, signal);
-  if (response.status === 404) {
-    const { message } = (await response.json().catch(() => ({}))) as { message?: unknown };
-    if (message === 'Service not found.') {
-      // Deleted since the list was made.
-      return false;
-    }
-    throw new ServiceError('COOLIFY_TAG needs Coolify 4.2 or newer to filter services.');
-  }
-  return (await readCollection(response, 'service tags')).some((tag) => tag.name === config.tag);
+  return requestCoolify(
+    config,
+    `services/${uuid}/tags`,
+    async (response) => {
+      if (response.status === 404) {
+        const { message } = (await response.json().catch(() => ({}))) as { message?: unknown };
+        if (message === 'Service not found.') {
+          // Deleted since the list was made.
+          return false;
+        }
+        throw new ServiceError('COOLIFY_TAG needs Coolify 4.2 or newer to filter services.');
+      }
+      return (await readCollection(response, 'service tags')).some((tag) => tag.name === config.tag);
+    },
+    signal
+  );
 };
 
 const maxTagRequests = 8;
@@ -219,7 +235,7 @@ const hasTagRemembered = async (config: CoolifyConfig, service: Record<string, u
 
 /** Coolify's service list ignores `tag` and does not include the tags, so they are asked for one service at a time. */
 const requestServices = async (config: CoolifyConfig, signal: AbortSignal): Promise<Record<string, unknown>[]> => {
-  const services = await readCollection(await requestCoolify(config, 'services', 'services', signal), 'services');
+  const services = await requestCoolify(config, 'services', (response) => readCollection(response, 'services'), signal);
   if (!config.tag) {
     return services;
   }
@@ -264,6 +280,15 @@ const stateOrder: Record<CoolifyAppState, number> = { down: 0, degraded: 1, unkn
 export const sortCoolifyApps = (apps: CoolifyApp[]): CoolifyApp[] =>
   [...apps].sort((left, right) => stateOrder[left.state] - stateOrder[right.state] || left.name.localeCompare(right.name));
 
+/** Longest `COOLIFY_TIMEOUT_MS`: well under the minute after which the page asks again and drops older answers. */
+export const maxCoolifyTimeoutMs = 30_000;
+
+/** `COOLIFY_TIMEOUT_MS`; the default when it is unset or not above 0. */
+const timeoutFromEnv = (env: CardEnv): number => {
+  const timeoutMs = getEnvNumber('COOLIFY_TIMEOUT_MS', 5_000, env);
+  return timeoutMs > 0 ? Math.min(timeoutMs, maxCoolifyTimeoutMs) : 5_000;
+};
+
 /** Coolify settings from env, or `undefined` when the URL or token is missing. */
 export const coolifyConfig = (env: CardEnv): CoolifyConfig | undefined => {
   const rawUrl = getEnv('COOLIFY_API_URL', env);
@@ -277,7 +302,7 @@ export const coolifyConfig = (env: CardEnv): CoolifyConfig | undefined => {
     baseUrl: normalizeBaseUrl(rawUrl),
     token,
     tag: getEnv('COOLIFY_TAG', env),
-    timeoutMs: getEnvNumber('COOLIFY_TIMEOUT_MS', 5_000, env),
+    timeoutMs: timeoutFromEnv(env),
     includeServices: getEnv('COOLIFY_INCLUDE_SERVICES', env) !== 'false'
   };
 };
@@ -295,6 +320,10 @@ export const hideCoolifyApps = (apps: CoolifyApp[], hidden: readonly string[]): 
  * fail; when only the services fail, the applications are returned with an error status and message.
  */
 export const loadCoolify = async (config: CoolifyConfig, signal?: AbortSignal): Promise<CoolifySection> => {
+  if (!isHttpUrl(config.baseUrl)) {
+    throw new ServiceError('COOLIFY_API_URL is not a full address. It needs to start with http:// or https://.');
+  }
+
   let meta = readyMeta();
   const [applications, services] = await Promise.all([
     requestApplications(config, signal),

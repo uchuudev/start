@@ -295,11 +295,60 @@ describe('coolify card', () => {
     expect(JSON.stringify(section)).not.toContain('coolify.example.com');
   });
 
+  it.each(['coolify.example.com', 'coolify.example.com:8000', '//coolify.example.com', 'ftp://coolify.example.com', 'https://'])(
+    'says what is wrong with COOLIFY_API_URL=%s, and sends nothing',
+    async (url) => {
+      vi.stubEnv('COOLIFY_API_URL', url);
+      const fetchMock = mockFetch({});
+
+      const section = await loadCard('coolify');
+      expect(section).toMatchObject({
+        status: 'error',
+        message: 'COOLIFY_API_URL is not a full address. It needs to start with http:// or https://.'
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+    }
+  );
+
   it('reports an unreachable host', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('fetch failed'))));
 
     const section = await loadCard('coolify');
     expect(section).toMatchObject({ status: 'error', message: 'Could not reach Coolify. Check COOLIFY_API_URL.' });
+  });
+
+  describe('COOLIFY_TIMEOUT_MS', () => {
+    afterEach(() => vi.useRealTimers());
+
+    const answerAfter = (delayMs: number): void => {
+      vi.stubEnv('COOLIFY_INCLUDE_SERVICES', 'false');
+      mockFetch({
+        '/api/v1/applications': async () => {
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
+          return Response.json([]);
+        }
+      });
+    };
+
+    it.each([
+      ['15000', 14_000, undefined],
+      ['15000', 16_000, 'Coolify did not answer within 15000ms.'],
+      ['7999', 8_000, 'Coolify did not answer within 7999ms.'],
+      ['99999999999', 29_000, undefined],
+      ['99999999999', 31_000, 'Coolify did not answer within 30000ms.'],
+      ['0', 4_000, undefined],
+      ['-1', 6_000, 'Coolify did not answer within 5000ms.']
+    ])('%s, with an answer after %i ms', async (timeout, delay, message) => {
+      vi.useFakeTimers();
+      vi.stubEnv('COOLIFY_TIMEOUT_MS', timeout);
+      answerAfter(delay);
+
+      const loading = loadCard('coolify');
+      await vi.advanceTimersByTimeAsync(delay);
+      const section = await loading;
+      expect(section.message).toBe(message);
+      expect(section.status).toBe(message ? 'error' : 'ready');
+    });
   });
 
   it('times out slow requests', async () => {
@@ -308,5 +357,24 @@ describe('coolify card', () => {
 
     const section = await loadCard('coolify');
     expect(section).toMatchObject({ status: 'error', message: 'Coolify did not answer within 20ms.' });
+  });
+
+  it('lists the applications when the body of the services answer stalls', async () => {
+    vi.stubEnv('COOLIFY_TIMEOUT_MS', '30');
+    mockFetch({
+      '/api/v1/applications': () => Response.json([{ uuid: 'a1', name: 'web', status: 'running' }]),
+      '/api/v1/services': () => new Response(new ReadableStream())
+    });
+
+    const section = await loadCard('coolify');
+    expect(section).toMatchObject({ status: 'error', message: 'Services are missing from this list. Coolify did not answer within 30ms.' });
+    expect(section.apps.map((app) => app.name)).toEqual(['web']);
+  });
+
+  it('says that Coolify could not be reached when the connection is lost half way', async () => {
+    const broken = (): Response => new Response(new ReadableStream({ start: (controller) => controller.error(new TypeError('terminated')) }));
+    mockFetch({ '/api/v1/applications': broken, '/api/v1/services': () => Response.json([]) });
+
+    expect((await loadCard('coolify')).message).toBe('Could not reach Coolify. Check COOLIFY_API_URL.');
   });
 });

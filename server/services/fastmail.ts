@@ -1,5 +1,6 @@
 import { XMLParser } from 'fast-xml-parser';
 
+import { cardOptionFields } from '../../src/settings/option-fields';
 import type { CalendarEvent, CalendarSection } from '../../src/types/dashboard';
 
 import { eventsFromIcs, normalizeTimeZone } from './calendar-events';
@@ -111,34 +112,37 @@ const fetchCalendarUrl = async (
   timeZone: string,
   signal?: AbortSignal
 ): Promise<CalendarRead> => {
-  const response = await withTimeout((requestSignal) =>
-    fetch(url, {
-      method: 'REPORT',
-      signal: requestSignal,
-      headers: {
-        Authorization: `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}`,
-        Depth: '1',
-        'Content-Type': 'application/xml; charset=utf-8',
-        Accept: 'application/xml,text/xml'
-      },
-      // Servers match all-day and floating events in a zone of their own choosing, often UTC, so ask for a day more on
-      // either side. The exact range is applied to the answer.
-      body: calendarReportBody(new Date(start.getTime() - 86_400_000), new Date(end.getTime() + 86_400_000))
-    }),
+  const xml = await withTimeout(
+    async (requestSignal) => {
+      const response = await fetch(url, {
+        method: 'REPORT',
+        signal: requestSignal,
+        headers: {
+          Authorization: `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}`,
+          Depth: '1',
+          'Content-Type': 'application/xml; charset=utf-8',
+          Accept: 'application/xml,text/xml'
+        },
+        // Servers match all-day and floating events in a zone of their own choosing, often UTC, so ask for a day more on
+        // either side. The exact range is applied to the answer.
+        body: calendarReportBody(new Date(start.getTime() - 86_400_000), new Date(end.getTime() + 86_400_000))
+      });
+      if (response.status === 401 || response.status === 403) {
+        throw new ServiceError(
+          `The calendar server rejected the login (HTTP ${response.status}). Check FASTMAIL_CALDAV_USERNAME and FASTMAIL_CALDAV_PASSWORD (use an app password).`
+        );
+      }
+      if (response.status === 404) {
+        throw new ServiceError('Calendar not found (HTTP 404). Check FASTMAIL_CALDAV_URL.');
+      }
+      await ensureOk(response, 'Fastmail CalDAV request');
+      return response.text();
+    },
     12_000,
     signal
   );
-  if (response.status === 401 || response.status === 403) {
-    throw new ServiceError(
-      `The calendar server rejected the login (HTTP ${response.status}). Check FASTMAIL_CALDAV_USERNAME and FASTMAIL_CALDAV_PASSWORD (use an app password).`
-    );
-  }
-  if (response.status === 404) {
-    throw new ServiceError('Calendar not found (HTTP 404). Check FASTMAIL_CALDAV_URL.');
-  }
-  await ensureOk(response, 'Fastmail CalDAV request');
 
-  return parseCalendarMultistatus(await response.text(), start, end, timeZone);
+  return parseCalendarMultistatus(xml, start, end, timeZone);
 };
 
 export type CalendarConfig = {
@@ -156,11 +160,22 @@ export const calendarConfig = (env: CardEnv): CalendarConfig | undefined => {
   return username && password && urls.length ? { username, password, urls } : undefined;
 };
 
-/** Look-ahead and event limit from `FASTMAIL_CALENDAR_*`, with defaults. */
+const clamp = (value: number, { min, max }: { min: number; max: number }): number => Math.min(max, Math.max(min, value));
+
+/** Look-ahead and event limit from `FASTMAIL_CALENDAR_*`, with defaults, kept within the limits of the settings form. */
 export const calendarDefaults = (env: CardEnv): { lookAheadDays: number; limit: number } => ({
-  lookAheadDays: getEnvNumber('FASTMAIL_CALENDAR_LOOKAHEAD_DAYS', 31, env),
-  limit: getEnvNumber('FASTMAIL_CALENDAR_LIMIT', 6, env)
+  lookAheadDays: clamp(getEnvNumber('FASTMAIL_CALENDAR_LOOKAHEAD_DAYS', 31, env), cardOptionFields.calendar.lookAheadDays),
+  limit: clamp(getEnvNumber('FASTMAIL_CALENDAR_LIMIT', 6, env), cardOptionFields.calendar.limit)
 });
+
+/** One of each event: an invitation accepted in two calendars has the same id and start in both. */
+const withoutCopies = (events: CalendarEvent[]): CalendarEvent[] => {
+  const seen = new Set<string>();
+  return events.filter(({ id, startsAt }) => {
+    const key = `${id} ${startsAt}`;
+    return !seen.has(key) && seen.add(key);
+  });
+};
 
 /** Loads the next events from every configured calendar. Throws on failure. */
 export const loadCalendar = async (
@@ -179,8 +194,7 @@ export const loadCalendar = async (
     console.warn(`Calendar: ${unreadable} calendar object(s) could not be read.`);
   }
 
-  const events = calendars
-    .flatMap((calendar) => calendar.events)
+  const events = withoutCopies(calendars.flatMap((calendar) => calendar.events))
     .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime())
     .slice(0, limit);
 
