@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import * as nodeFs from 'node:fs/promises';
 import path from 'node:path';
 
-import { defaultSettings, maxSettingsBytes, normalizeSettings, readSettings, type SettingsDocument, type SettingsResponse } from '../../src/settings';
+import { defaultSettings, maxSettingsFileBytes, normalizeSettings, readSettings, type SettingsDocument, type SettingsResponse } from '../../src/settings';
 
 /** The file operations the store uses; tests pass a wrapper to simulate failures. */
 export type SettingsFileSystem = Pick<typeof nodeFs, 'access' | 'mkdir' | 'open' | 'readdir' | 'readFile' | 'rename' | 'rm'>;
@@ -126,12 +126,13 @@ export const createSettingsStore = ({
     }
 
     let reason: string;
-    if (Buffer.byteLength(text) > maxSettingsBytes) {
+    // Not the limit for saving: whatever was saved must load again.
+    if (Buffer.byteLength(text) > maxSettingsFileBytes) {
       reason = 'too large';
     } else {
       try {
         // `readSettings` rejects deep nesting before anything recursive runs on it.
-        const result = readSettings(JSON.parse(text));
+        const result = readSettings(JSON.parse(text), maxSettingsFileBytes);
         if (result.ok) {
           return { settings: result.settings, persisted: true, recovered: false, unkept: false };
         }

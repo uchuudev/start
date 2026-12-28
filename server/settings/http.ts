@@ -1,6 +1,6 @@
 import type { IncomingHttpHeaders, IncomingMessage } from 'node:http';
 
-import { maxSettingsBytes, validateSettings, type SettingsErrorResponse, type SettingsResponse } from '../../src/settings';
+import { maxSettingsBytes, normalizeSettings, validateSettings, type SettingsErrorResponse, type SettingsResponse } from '../../src/settings';
 import { getEnv, type CardEnv } from '../services/shared';
 import { SettingsConflictError, settingsEtag, SettingsStorageError, type SettingsStore } from './store';
 
@@ -159,7 +159,9 @@ export const handleSettingsRequest = async (
     throw error;
   }
 
-  const result = validateSettings(raw);
+  const sent = validateSettings(raw);
+  // The store adds the cards that are missing, and with those the document must still be one that can be loaded and saved.
+  const result = sent.ok ? validateSettings(normalizeSettings(sent.settings)) : sent;
   if (!result.ok) {
     return { status: 400, body: { error: result.error } };
   }

@@ -73,11 +73,11 @@ export const migrateSettings = (raw: unknown): { ok: true; value: Record<string,
  * Reads an imported or stored document of any version: migrates it, validates it strictly and
  * fills in cards that are missing. Unknown card ids are kept but have no effect.
  */
-export const readSettings = (raw: unknown): SettingsResult => {
+export const readSettings = (raw: unknown, maxBytes?: number): SettingsResult => {
   const migrated = migrateSettings(raw);
   if (!migrated.ok) {
     return migrated;
   }
-  const validated = validateSettings(migrated.value);
+  const validated = validateSettings(migrated.value, maxBytes);
   return validated.ok ? { ok: true, settings: normalizeSettings(validated.settings) } : validated;
 };

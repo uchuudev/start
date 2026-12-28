@@ -95,6 +95,15 @@ describe('PUT /api/settings', () => {
     await expect(put(big)).resolves.toMatchObject({ status: 413 });
   });
 
+  it.each([
+    ['too many entries', Array.from({ length: 95 }, (_, index) => ({ id: `custom-${index}`, visible: true })), /at most 100/],
+    ['too large', [{ id: 'custom', visible: true, options: { pad: 'x'.repeat(maxSettingsBytes - 100) } }], /larger than 64 KiB/]
+  ])('rejects a document that would be %s once the missing cards are added', async (_label, cards, error) => {
+    // Otherwise it could not be loaded after a restart, or not be saved again.
+    await expect(put({ version: 1, cards })).resolves.toMatchObject({ status: 400, body: { error: expect.stringMatching(error) } });
+    expect((await send('GET', '/api/settings')).body.storage).toMatchObject({ persisted: false });
+  });
+
   it('requires Content-Type: application/json (415)', async () => {
     await expect(put(defaultSettings(), { 'Content-Type': 'text/plain' })).resolves.toMatchObject({ status: 415 });
     await expect(put(defaultSettings(), {})).resolves.toMatchObject({ status: 415 });

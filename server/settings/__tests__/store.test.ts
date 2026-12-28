@@ -5,7 +5,15 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { defaultSettings, moveCard, setCardVisible, type SettingsDocument } from '../../../src/settings';
+import {
+  defaultSettings,
+  maxSettingsBytes,
+  moveCard,
+  setCardVisible,
+  settingsByteLength,
+  validateSettings,
+  type SettingsDocument
+} from '../../../src/settings';
 import { createSettingsStore, etagMatches, SettingsConflictError, settingsEtag, SettingsStorageError, type SettingsFileSystem } from '../store';
 
 let dataDir: string;
@@ -52,6 +60,27 @@ describe('settings store', () => {
     expect(await readdir(dataDir)).toEqual(['settings.json']);
   });
 
+  it.each([
+    ['a long list', (count: number): unknown => Array<number>(count).fill(1)],
+    // What indentation makes largest: tiny lists at the deepest level allowed.
+    ['deeply nested lists', (count: number): unknown => [[[Array(count).fill([[[1]]])]]]]
+  ])('loads whatever could be saved, up to the size limit: %s', async (_label, value) => {
+    const document = (count: number): SettingsDocument => ({ version: 1, cards: [{ id: 'custom', visible: true, options: { value: value(count) } }] });
+    let count = 1;
+    for (let step = 2 ** 16; step >= 1; step /= 2) {
+      count += settingsByteLength(document(count + step)) <= maxSettingsBytes ? step : 0;
+    }
+    const largest = validateSettings(document(count));
+    if (!largest.ok) {
+      throw new Error(largest.error);
+    }
+    expect(settingsByteLength(largest.settings)).toBeGreaterThan(maxSettingsBytes - 10);
+
+    const saved = await createSettingsStore({ dataDir }).write(largest.settings);
+    await expect(createSettingsStore({ dataDir }).read()).resolves.toEqual(saved);
+    expect(await readdir(dataDir)).toEqual(['settings.json']);
+  });
+
   it('migrates an older file on read', async () => {
     await writeFile(settingsFile(), JSON.stringify({ theme: 'dark', hiddenCards: ['coolify'] }));
     const { settings, storage } = await createSettingsStore({ dataDir }).read();
@@ -63,7 +92,7 @@ describe('settings store', () => {
     ['not JSON', '{"version": 1, "cards": ['],
     ['invalid', JSON.stringify({ version: 1, cards: [{ id: 'time', visible: 'maybe' }] })],
     ['from a newer version', JSON.stringify({ version: 9, cards: [] })],
-    ['too large', JSON.stringify({ version: 1, cards: [], pad: 'x'.repeat(70 * 1024) })],
+    ['too large', JSON.stringify({ version: 1, cards: [], pad: 'x'.repeat(3 * 1024 * 1024) })],
     // The review repro (about 40 KB); JSON.stringify of it would overflow the stack, so it is built as text.
     ['nested 20000 levels deep', `{"version":1,"cards":[{"id":"retired","visible":true,"options":{"x":${'['.repeat(20_000)}${']'.repeat(20_000)}}}]}`]
   ])('recovers from a file that is %s: defaults, and the bad file kept as a timestamped .bak', async (_, content) => {
