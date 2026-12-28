@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -10,12 +10,39 @@ import { sendJson } from '../../server/headers';
 import { createSettingsStore, handleSettingsRequest } from '../../server/settings';
 import { samplePayloads } from './data';
 
+const signals = [
+  ['SIGINT', 130],
+  ['SIGTERM', 143],
+  ['SIGHUP', 129]
+] as const;
+
+/** A temporary directory that is removed by `remove`, or when the process ends: also with Ctrl+C or a closed terminal. */
+const temporaryDirectory = (): { directory: string; remove: () => void } => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'start-sample-'));
+  // By default a signal ends the process without an `exit` event. Vite and Playwright listen too, to shut down first and
+  // then exit. This runs before their listeners and is itself already removed, so any left are theirs or another plugin's.
+  const onSignal = (signal: NodeJS.Signals): void => {
+    if (!process.listenerCount(signal)) {
+      process.exit(signals.find(([name]) => name === signal)?.[1]);
+    }
+  };
+  const remove = (): void => {
+    rmSync(directory, { recursive: true, force: true });
+    process.off('exit', remove);
+    signals.forEach(([signal]) => process.off(signal, onSignal));
+  };
+  process.once('exit', remove);
+  signals.forEach(([signal]) => process.prependOnceListener(signal, onSignal));
+  return { directory, remove };
+};
+
 /**
  * Mounts a sample `/api` in Vite's dev or preview server: every card is configured and shows
  * made-up data. It reads no env, calls no upstream, and saves settings in a temporary directory.
  */
 export const sampleApiPlugin = (now?: Date): Plugin => {
-  const store = createSettingsStore({ dataDir: mkdtempSync(path.join(tmpdir(), 'start-sample-')) });
+  const { directory, remove } = temporaryDirectory();
+  const store = createSettingsStore({ dataDir: directory });
 
   const handle = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
     const { pathname } = new URL(request.url ?? '/', 'http://localhost');
@@ -41,5 +68,6 @@ export const sampleApiPlugin = (now?: Date): Plugin => {
     });
   };
 
-  return { name: 'start-sample-api', configureServer: mount, configurePreviewServer: mount };
+  // Vite also closes the server, and makes a new plugin, when its configuration changes.
+  return { name: 'start-sample-api', configureServer: mount, configurePreviewServer: mount, closeBundle: remove };
 };
