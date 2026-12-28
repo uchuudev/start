@@ -49,6 +49,15 @@ describe('getTemperature', () => {
     expect(await getTemperature(process.env)).toBe(52);
   });
 
+  it.each(['acpitz', 'pch_cannonlake', 'drivetemp'])('ranks %s below a sensor it does not know', async (name) => {
+    await write('class/hwmon/hwmon0/name', name);
+    await write('class/hwmon/hwmon0/temp1_input', '90000');
+    await write('class/hwmon/hwmon1/name', 'nct6775');
+    await write('class/hwmon/hwmon1/temp1_input', '40000');
+
+    expect(await getTemperature(process.env)).toBe(40);
+  });
+
   it('uses the hwmon CPU sensor (k10temp Tctl) when present', async () => {
     await write('class/hwmon/hwmon2/name', 'k10temp');
     await write('class/hwmon/hwmon2/temp1_input', '48375');
