@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import type { SettingsController } from '@/hooks/use-settings';
 import { downloadSettings, parseSettingsFile } from '@/lib/settings-file';
 import type { Theme } from '@/lib/theme';
-import { defaultSettings, moveCard, setCardOptions, setCardVisible, storedCardOptions } from '@/settings';
+import { defaultSettings, moveCard, setCardOptions, setCardVisible, storedCardOptions, type SettingsDocument } from '@/settings';
 
 import { BackupActions } from './backup-actions';
 import { CardList } from './card-list';
@@ -35,6 +35,8 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
   const [message, setMessage] = useState<string | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
+  /** Counts imports and resets, so that a slow one does not report over a later one, even one that was refused at once. */
+  const lastAction = useRef(0);
   const panelId = useId();
   const { settings, storage, update } = controller;
   const readOnly = storage !== null && !storage.writable;
@@ -67,23 +69,33 @@ export const SettingsPanel = ({ theme, onThemeChange, controller, cards }: Setti
     };
   }, [open]);
 
+  const saveAll = async (next: SettingsDocument, done: string, failed: string): Promise<void> => {
+    lastAction.current += 1;
+    const action = lastAction.current;
+    const saved = await update(() => next);
+    if (action === lastAction.current) {
+      setMessage(saved ? done : failed);
+    }
+  };
+
   const importText = async (text: string): Promise<void> => {
     const result = parseSettingsFile(text);
     if (!result.ok) {
+      lastAction.current += 1;
       setMessage(result.error);
       return;
     }
     if (result.theme) {
       onThemeChange(result.theme);
     }
-    setMessage((await update(() => result.settings)) ? 'Settings imported.' : 'Import failed: the settings could not be saved.');
+    await saveAll(result.settings, 'Settings imported.', 'Import failed: the settings could not be saved.');
   };
 
   const reset = async (): Promise<void> => {
     if (!window.confirm('Reset the card order, visibility and options to the defaults on every device?')) {
       return;
     }
-    setMessage((await update(() => defaultSettings())) ? 'Settings reset.' : 'Reset failed: the settings could not be saved.');
+    await saveAll(defaultSettings(), 'Settings reset.', 'Reset failed: the settings could not be saved.');
   };
 
   const items = cardListItems(settings, cards);

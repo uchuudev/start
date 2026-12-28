@@ -27,7 +27,7 @@ export type SettingsSync = {
   getState: () => SettingsSyncState;
   /**
    * Applies a change now and saves it; on failure the change is undone and `error` is set.
-   * Resolves to whether it was saved. Refuses (resolves `false`, nothing sent) until the first
+   * Resolves to whether it was saved, by itself or together with a later change. Refuses (resolves `false`, nothing sent) until the first
    * load has worked, so a failed load can never overwrite the server's settings with defaults.
    */
   update: (change: (current: SettingsDocument) => SettingsDocument) => Promise<boolean>;
@@ -72,9 +72,15 @@ export const createSettingsSync = (api: SettingsApi, onChange: (state: SettingsS
   let pending = 0;
   /** Bumped when a save starts and when it finishes; a GET that saw another value is stale. */
   let generation = 0;
+  /** Whether `error` came from a load; a later load that works clears only that. */
+  let isLoadError = false;
   /** Bumped on a `409`; saves queued before it are dropped (they were based on old settings). */
   let conflicts = 0;
 
+  const setError = (error: string | null, fromLoad = false): void => {
+    isLoadError = fromLoad;
+    set({ error });
+  };
   const show = (next: SettingsDocument): void => {
     latest = next;
     set({ settings: next });
@@ -106,7 +112,7 @@ export const createSettingsSync = (api: SettingsApi, onChange: (state: SettingsS
         }
         const reply = await api.putSettings(next, etag);
         confirm(reply);
-        set({ error: null });
+        setError(null);
         if (latest === next) {
           show(reply.settings);
         }
@@ -116,16 +122,18 @@ export const createSettingsSync = (api: SettingsApi, onChange: (state: SettingsS
           conflicts += 1;
           confirm(saveError.current);
           show(saveError.current.settings);
-          set({ error: conflictMessage });
+          setError(conflictMessage);
           return false;
         }
         if (saveError instanceof SettingsRequestError && saveError.storage) {
           set({ storage: saveError.storage });
         }
-        set({ error: messageOf(saveError) });
-        if (latest === next) {
-          show(confirmed);
+        // A newer change was made meanwhile; its save sends this change again, so its result counts for both.
+        if (latest !== next) {
+          return latest;
         }
+        setError(messageOf(saveError));
+        show(confirmed);
         return false;
       } finally {
         pending -= 1;
@@ -162,15 +170,24 @@ export const createSettingsSync = (api: SettingsApi, onChange: (state: SettingsS
           confirm(reply);
           show(reply.settings);
         }
+        if (isLoadError) {
+          setError(null);
+        }
         if (state.status !== 'ready') {
-          set({ status: 'ready', error: null });
+          set({ status: 'ready' });
         }
         return reply;
       } catch (loadError) {
-        set({ error: messageOf(loadError), status: state.status === 'loading' ? 'error' : state.status });
+        // Not over a save error, which would then be gone after the next load.
+        if (state.error === null || isLoadError) {
+          setError(messageOf(loadError), true);
+        }
+        if (state.status === 'loading') {
+          set({ status: 'error' });
+        }
         return null;
       }
     },
-    dismissError: () => set({ error: null })
+    dismissError: () => setError(null)
   };
 };

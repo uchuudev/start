@@ -117,6 +117,42 @@ describe('an options form that stays open', () => {
     expect(button('Save').disabled).toBe(true);
   });
 
+  it('says what the last action did when an import fails and a reset right after it works', async () => {
+    await open({ limit: 20 });
+    const release = server.hold();
+    server.broken = true;
+    const put = vi.spyOn(server, 'putSettings');
+    const picker = document.querySelector('input[type=file]') as HTMLInputElement;
+    const choose = (text: string): Promise<void> => {
+      Object.defineProperty(picker, 'files', { configurable: true, value: [new File([text], 'settings.json')] });
+      return act(async () => void picker.dispatchEvent(new Event('change', { bubbles: true })));
+    };
+    const message = (): string | null | undefined => document.querySelector('[aria-live=polite]')?.textContent;
+    await choose(JSON.stringify(withCalendar({ limit: 9 })));
+    await vi.waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+
+    await click('Reset');
+    put.mockImplementationOnce(async (next) => {
+      server.write(next);
+      return server.fetchSettings();
+    });
+    await act(async () => release());
+    expect(saved()).toEqual({});
+    expect(message()).toBe('Settings reset.');
+
+    server.broken = false;
+    const releaseReset = server.hold();
+    server.write(withCalendar({ limit: 20 }));
+    await act(async () => void (await sync.reload()));
+    await click('Reset');
+    await choose('nope');
+    const refused = message();
+    expect(refused).toMatch(/JSON/);
+    await act(async () => releaseReset());
+    expect(saved()).toEqual({});
+    expect(message()).toBe(refused);
+  });
+
   it('follows a change from another device, and drops an edit of the same field', async () => {
     await open({ lookAheadDays: 90, limit: 20 });
     await type('Look-ahead (days)', '60');
