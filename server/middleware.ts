@@ -25,7 +25,12 @@ export const handleApiRequest = async (
   response: ServerResponse,
   store: SettingsStore = getSettingsStore()
 ): Promise<void> => {
-  const url = new URL(request.url ?? '/', 'http://localhost');
+  // Vite strips `/api`, which can leave a path that is not a valid URL, such as `//`.
+  const url = URL.parse(request.url ?? '/', 'http://localhost');
+  if (!url) {
+    sendJson(response, 400, { error: 'Bad request' });
+    return;
+  }
 
   // Read per request: Vite loads `.env` after this module.
   const allowedHosts = parseAllowedHosts(process.env);
