@@ -75,8 +75,15 @@ export type CalendarEvent = {
   endsAt?: string;
   location?: string;
   calendar?: string;
-  allDay: boolean;
-};
+} & (
+  | { allDay: false }
+  | {
+      allDay: true;
+      /** The first and last day (`YYYY-MM-DD`), which are the same in every time zone. */
+      firstDay: string;
+      lastDay: string;
+    }
+);
 
 export type CalendarSection = SectionMeta & {
   events: CalendarEvent[];

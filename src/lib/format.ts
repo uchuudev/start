@@ -67,3 +67,14 @@ export const formatRelative = (iso: string): string => {
 
   return rtf.format(Math.round(deltaMs / 86_400_000), 'day');
 };
+
+/** One or more whole days (`YYYY-MM-DD`), without a time and the same in every time zone. */
+export const formatDays = (firstDay: string, lastDay: string): string =>
+  new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' }).formatRange(new Date(firstDay), new Date(lastDay));
+
+/** How far a day (`YYYY-MM-DD`) is from the viewer's today, in whole days. */
+export const formatRelativeDay = (day: string): string => {
+  const now = new Date();
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return new Intl.RelativeTimeFormat('en-GB', { numeric: 'auto' }).format(Math.round((Date.parse(day) - today) / 86_400_000), 'day');
+};

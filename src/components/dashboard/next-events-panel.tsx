@@ -1,7 +1,7 @@
 import { PanelMessage } from '@/components/dashboard/panel-message';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { formatDateTime, formatRelative } from '@/lib/format';
+import { formatDateTime, formatDays, formatRelative, formatRelativeDay } from '@/lib/format';
 import type { CardProps } from '@/cards/types';
 import type { CalendarEvent } from '@/types/dashboard';
 
@@ -15,11 +15,13 @@ const EventRow = ({ event }: { event: CalendarEvent }): React.JSX.Element => (
         <p className="truncate text-xs text-muted-foreground">{event.location ?? 'No location'}</p>
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
-        <Badge variant="ok">{formatRelative(event.startsAt)}</Badge>
+        <Badge variant="ok">{event.allDay ? formatRelativeDay(event.firstDay) : formatRelative(event.startsAt)}</Badge>
         {event.allDay ? <Badge variant="secondary">all day</Badge> : null}
       </div>
     </div>
-    <p className="mt-2 font-mono text-xs font-semibold text-primary">{formatDateTime(event.startsAt)}</p>
+    <p className="mt-2 font-mono text-xs font-semibold text-primary">
+      {event.allDay ? formatDays(event.firstDay, event.lastDay) : formatDateTime(event.startsAt)}
+    </p>
   </div>
 );
 
