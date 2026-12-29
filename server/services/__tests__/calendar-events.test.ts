@@ -221,6 +221,34 @@ describe('repeating all-day events', () => {
     ]);
   });
 
+  it.each(['Europe/London', 'Asia/Tokyo', 'America/Los_Angeles', 'America/Santiago'])('gives the days themselves, whatever the time zone (%s)', (timeZone) => {
+    const days = (...lines: string[]) =>
+      read(calendar(vevent('UID:days', ...lines)), { from: '2026-03-20T00:00:00Z', to: '2026-04-20T00:00:00Z', timeZone }).map(
+        (event) => event.allDay && [event.firstDay, event.lastDay]
+      );
+    expect(days('DTSTART;VALUE=DATE:20260329')).toEqual([['2026-03-29', '2026-03-29']]);
+    expect(days('DTSTART;VALUE=DATE:20260329', 'DTEND;VALUE=DATE:20260330')).toEqual([['2026-03-29', '2026-03-29']]);
+    // DTEND is the day after the last one. The clocks change on 29 March in London and 5 April in Santiago.
+    expect(days('DTSTART;VALUE=DATE:20260328', 'DTEND;VALUE=DATE:20260407')).toEqual([['2026-03-28', '2026-04-06']]);
+    expect(days('DTSTART;VALUE=DATE:20260328', 'DURATION:P2D', 'RRULE:FREQ=WEEKLY;COUNT=2')).toEqual([
+      ['2026-03-28', '2026-03-29'],
+      ['2026-04-04', '2026-04-05']
+    ]);
+    expect(days('DTSTART:20260329T000000', 'DTEND:20260330T000000')).toEqual([false]);
+  });
+
+  it('keeps the day when a timed series becomes all-day in another time zone', () => {
+    const ics = calendar(
+      vevent('UID:fair', 'DTSTART;TZID=America/New_York:20260301T090000', 'RRULE:FREQ=WEEKLY'),
+      vevent('UID:fair', 'RECURRENCE-ID;RANGE=THISANDFUTURE;TZID=America/New_York:20260301T090000', 'DTSTART;VALUE=DATE:20260301')
+    );
+    // New York changes its clocks on 8 March, three weeks before London.
+    expect(read(ics, { from: '2026-03-07T00:00:00Z', to: '2026-03-17T00:00:00Z' }).map((event) => event.allDay && event.firstDay)).toEqual([
+      '2026-03-08',
+      '2026-03-15'
+    ]);
+  });
+
   it('keeps an all-day event on its own day when the clocks skip midnight', () => {
     // In Santiago, 6 September 2026 starts at 01:00.
     const ics = calendar(vevent('UID:daily', 'DTSTART;VALUE=DATE:20260901', 'RRULE:FREQ=DAILY'));

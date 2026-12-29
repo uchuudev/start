@@ -205,6 +205,8 @@ const readLength = (vevent: ICAL.Component, start: Moment): Length => {
 const endOf = (start: Moment, length: Length): number =>
   (length.days ? toInstant(start.wall + length.days * DAY_MS, start.zone) : instantOf(start)) + length.ms;
 
+const dayOf = (wall: number): string => new Date(wall).toISOString().slice(0, 10);
+
 const readText = (vevent: ICAL.Component, name: string): string | undefined => {
   const value: unknown = vevent.getFirstPropertyValue(name);
   return typeof value === 'string' ? value.trim() || undefined : undefined;
@@ -410,7 +412,9 @@ export const eventsFromIcs = (
       startsAt: new Date(startsAt).toISOString(),
       endsAt: new Date(endsAt).toISOString(),
       location: details.location,
-      allDay: start.isDate
+      ...(start.isDate
+        ? { allDay: true, firstDay: dayOf(start.wall), lastDay: dayOf(start.wall + (Math.max(1, length.days) - 1) * DAY_MS) }
+        : { allDay: false })
     });
   };
 
@@ -487,7 +491,9 @@ export const eventsFromIcs = (
         add(details, moment, occurrence.length ?? length, id);
       } else if (future.changed) {
         const { start: changedStart, length: changedLength } = future.changed;
-        add(future.changed, { ...changedStart, wall: toWall(instant, changedStart.zone) + future.shift }, changedLength, id);
+        const wall = toWall(instant, changedStart.zone) + future.shift;
+        // A clock change between the two can leave an all-day start an hour from its midnight.
+        add(future.changed, { ...changedStart, wall: changedStart.isDate ? Math.round(wall / DAY_MS) * DAY_MS : wall }, changedLength, id);
       }
     }
   };

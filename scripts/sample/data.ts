@@ -9,6 +9,12 @@ const gib = 1024 ** 3;
 export const samplePayloads = (now: Date): CardPayloads => {
   const at = (offsetMs: number): string => new Date(now.getTime() + offsetMs).toISOString();
   const updatedAt = at(0);
+  /** Whole days, counted from today. They start at this machine's midnight, which is normally the browser's too. */
+  const allDay = (first: number, last = first) => {
+    const midnight = (offset: number): string => new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset).toISOString();
+    const date = (offset: number): string => new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() + offset)).toISOString().slice(0, 10);
+    return { allDay: true as const, startsAt: midnight(first), endsAt: midnight(last + 1), firstDay: date(first), lastDay: date(last) };
+  };
 
   return {
     calendar: {
@@ -23,7 +29,8 @@ export const samplePayloads = (now: Date): CardPayloads => {
           endsAt: at(27 * hour),
           allDay: false
         },
-        { id: '3', title: 'Public holiday', startsAt: at(4 * day), allDay: true },
+        { id: '3', title: 'Public holiday', ...allDay(4) },
+        { id: '5', title: 'Camping trip', location: 'Example Forest', ...allDay(6, 8) },
         { id: '4', title: 'Dentist', startsAt: at(9 * day), endsAt: at(9 * day + hour), location: '1 Example Street', allDay: false }
       ]
     },
